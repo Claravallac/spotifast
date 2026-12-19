@@ -1,8 +1,11 @@
 name: build-splash
 
-# Manual build of this fork: run it from the Actions tab and download the
-# binaries from the run's Artifacts. Nothing is signed or published.
+# Build of this fork's splash-preta branch: it runs on every push to it (or
+# by hand from the Actions tab once the file is on the default branch).
+# Download the binaries from the run's Artifacts. Nothing is signed or published.
 on:
+  push:
+    branches: [splash-preta]
   workflow_dispatch:
 
 env:
