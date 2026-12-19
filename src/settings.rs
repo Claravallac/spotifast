@@ -548,8 +548,11 @@ impl Default for Settings {
             tray_icon: TrayIcon::Colour,
             mac_notch_widget: false,
             mac_show_in_dock: true,
-            check_for_updates: true,
-            update_automatically: true,
+            // This fork's builds never replace themselves with the official
+            // release: its updater follows crmne/spotifast, so an update
+            // would undo the changes made here. Both start off.
+            check_for_updates: false,
+            update_automatically: false,
             newest_run: None,
             pinned_contexts: Vec::new(),
             liked_songs_pinned: true,
