@@ -44,7 +44,67 @@ fn show_steps(app: &App, ctx: &egui::Context) -> bool {
 
 const STEPS_OPEN: &str = "login-steps-open";
 
+/// The start-up screen: only the logo on black, with a loading bar below.
+/// It stands in for the sign-in card while the app connects to Spotify and
+/// while Soloist starts.
+fn splash(app: &mut App, ui: &mut egui::Ui) {
+    const LOGO: f32 = 112.0;
+    const BAR_WIDTH: f32 = 220.0;
+    const BAR_HEIGHT: f32 = 4.0;
+    /// How much of the track the moving segment covers.
+    const SEGMENT: f32 = 0.38;
+    /// Seconds for the segment to cross the track once.
+    const PERIOD: f64 = 1.4;
+    let palette = app.palette;
+    egui::CentralPanel::default()
+        .frame(Frame::new().fill(egui::Color32::BLACK))
+        .show(ui, |ui| {
+            let rect = ui.max_rect();
+            // The native double-click action belongs to the top bar on macOS.
+            let drag_rect = if cfg!(target_os = "macos") {
+                Rect::from_min_size(
+                    rect.min,
+                    Vec2::new(
+                        rect.width(),
+                        theme::TOP_BAR_HEIGHT + theme::titlebar_inset(ui.ctx()),
+                    ),
+                )
+            } else {
+                rect
+            };
+            fastframe_titlebar::drag(ui, drag_rect);
+            let center = rect.center();
+            theme::logo(ui, pos2(center.x, center.y - 24.0), LOGO);
+            let track = Rect::from_center_size(
+                pos2(center.x, center.y + LOGO / 2.0 + 28.0),
+                Vec2::new(BAR_WIDTH, BAR_HEIGHT),
+            );
+            let radius = CornerRadius::same((BAR_HEIGHT / 2.0) as u8);
+            let painter = ui.painter();
+            painter.rect_filled(track, radius, egui::Color32::from_white_alpha(28));
+            // A segment sweeps along the track and wraps at the ends.
+            let time = ui.input(|input| input.time);
+            let phase = ((time % PERIOD) / PERIOD) as f32;
+            let travel = 1.0 + SEGMENT;
+            let start = phase * travel - SEGMENT;
+            let from = start.max(0.0);
+            let to = (start + SEGMENT).min(1.0);
+            if to > from {
+                let segment = Rect::from_min_max(
+                    pos2(track.left() + track.width() * from, track.top()),
+                    pos2(track.left() + track.width() * to, track.bottom()),
+                );
+                painter.rect_filled(segment, radius, palette.accent);
+            }
+            ui.ctx().request_repaint();
+        });
+}
+
 pub fn show(app: &mut App, ui: &mut egui::Ui, connecting: bool) {
+    if connecting {
+        splash(app, ui);
+        return;
+    }
     let soloist = app.is_connected() && app.soloist_waiting();
     let palette = app.palette;
     let ctx = ui.ctx().clone();
