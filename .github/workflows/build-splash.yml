@@ -11,6 +11,11 @@ on:
 env:
   CARGO_TERM_COLOR: always
 
+# A newer push replaces a build still running for the same branch.
+concurrency:
+  group: build-splash-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: build (${{ matrix.target }})
@@ -36,6 +41,13 @@ jobs:
       # The repository pins its toolchain; add the target's standard library
       # to the toolchain the pin actually resolves to.
       - run: rustup target add ${{ matrix.target }}
+      # Compiled dependencies (and libprojectM) are kept between runs, so a
+      # small change recompiles only Spotifast itself. Saved even when this
+      # run fails, so a typo does not throw the compiled dependencies away.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+          cache-on-failure: true
       - name: GUI build dependencies
         if: runner.os == 'Linux'
         run: |
