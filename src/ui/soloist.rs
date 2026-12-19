@@ -998,33 +998,44 @@ pub(super) fn settings(
     }
 }
 
+/// The audio qualities Soloist offers, in the order they are listed.
+pub(super) fn quality_choices(locale: crate::i18n::Locale) -> [(Option<u8>, String); 5] {
+    [
+        (None, gettext(locale, "Spotify's default").into_owned()),
+        (Some(2), gettext(locale, "Normal").into_owned()),
+        (Some(3), gettext(locale, "High").into_owned()),
+        (Some(4), gettext(locale, "Very high").into_owned()),
+        (Some(5), gettext(locale, "Lossless").into_owned()),
+    ]
+}
+
+/// Chooses Soloist's audio quality. Soloist restarts with it once the
+/// preferences settle, as when the choice is made in Settings.
+pub(super) fn set_quality(app: &mut App, level: Option<u8>) {
+    app.settings.soloist_quality = level;
+    app.soloist_prefs_changed = Some(std::time::Instant::now());
+    app.actions.push(Action::SettingsChanged);
+}
+
 fn quality_picker(app: &mut App, ui: &mut egui::Ui) {
     let locale = app.locale;
     let current = app.settings.soloist_quality;
-    let choices = [
-        (None, gettext(locale, "Spotify's default")),
-        (Some(2), gettext(locale, "Normal")),
-        (Some(3), gettext(locale, "High")),
-        (Some(4), gettext(locale, "Very high")),
-        (Some(5), gettext(locale, "Lossless")),
-    ];
+    let choices = quality_choices(locale);
     let selected = choices
         .iter()
         .find(|(level, _)| *level == current)
         .map_or_else(|| choices[0].1.clone(), |(_, label)| label.clone());
     let response = egui::ComboBox::from_id_salt("soloist_quality")
-        .selected_text(selected.as_ref())
+        .selected_text(selected.as_str())
         .width(160.0_f32.min(ui.available_width()))
         .show_ui(ui, |ui| {
             for (level, label) in &choices {
                 if ui
-                    .selectable_label(current == *level, label.as_ref())
+                    .selectable_label(current == *level, label.as_str())
                     .clicked()
                     && current != *level
                 {
-                    app.settings.soloist_quality = *level;
-                    app.soloist_prefs_changed = Some(std::time::Instant::now());
-                    app.actions.push(Action::SettingsChanged);
+                    set_quality(app, *level);
                 }
             }
         });
@@ -1032,7 +1043,7 @@ fn quality_picker(app: &mut App, ui: &mut egui::Ui) {
     response.response.widget_info(|| {
         let mut info =
             egui::WidgetInfo::labeled(egui::Role::ComboBox, ui.is_enabled(), name.as_ref());
-        info.current_text_value = Some(selected.to_string());
+        info.current_text_value = Some(selected.clone());
         info
     });
 }

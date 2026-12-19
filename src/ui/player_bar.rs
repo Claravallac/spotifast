@@ -1150,11 +1150,12 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
     stream_badge(app, ui, now, transport_right);
 }
 
-fn stream_badge(app: &App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_right: f32) {
-    let Some(stream) = now.and_then(|now| app.soloist_stream(&now.uri)) else {
+fn stream_badge(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_right: f32) {
+    let Some(stream) = now.and_then(|now| app.soloist_stream(&now.uri)).cloned() else {
         return;
     };
     let palette = app.palette;
+    let locale = app.locale;
     let colour = if stream.lossless() {
         palette.accent
     } else {
@@ -1168,7 +1169,8 @@ fn stream_badge(app: &App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transpor
     if left - transport_right < TRANSPORT_GAP {
         return;
     }
-    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let painter = ui.painter();
     painter.rect_stroke(
         rect,
@@ -1177,58 +1179,114 @@ fn stream_badge(app: &App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transpor
         egui::StrokeKind::Inside,
     );
     painter.galley(rect.min + padding, galley, colour);
-    response.on_hover_text(stream_detail(
-        app.locale,
-        stream,
-        app.settings.soloist_normalize,
-    ));
+    let menu_id = egui::Id::unique(STREAM_MENU_ID);
+    let rows = stream_rows(locale, &stream, app.settings.soloist_normalize);
+    let current = app.settings.soloist_quality;
+    let choices = super::soloist::quality_choices(locale);
+    let heading = gettext(locale, "Audio quality").into_owned();
+    let mut chosen = None;
+    // A click on the badge shows what this song is playing as, and the
+    // audio quality Soloist plays at, as Settings does.
+    fastframe_ui::Menu::new()
+        .id(menu_id)
+        .width(280.0)
+        .placement(fastframe_ui::PopoverPlacement::TopEnd)
+        .close_on_click_outside(true)
+        .show(&response, |menu| {
+            menu.header(stream.label(), None);
+            menu.custom(|ui| {
+                ui.set_width(ui.available_width());
+                ui.spacing_mut().item_spacing.y = 3.0;
+                for (name, value) in &rows {
+                    ui.horizontal(|ui| {
+                        ui.set_width(ui.available_width());
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(name)
+                                    .font(theme::regular(12.5))
+                                    .color(palette.secondary),
+                            )
+                            .selectable(false),
+                        );
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(value)
+                                        .font(theme::medium(12.5))
+                                        .color(palette.text),
+                                )
+                                .selectable(false),
+                            );
+                        });
+                    });
+                }
+            });
+            menu.separator();
+            menu.label(heading.as_str());
+            for (level, label) in &choices {
+                let item = fastframe_ui::MenuItem::new(label.as_str()).checked(current == *level);
+                if menu.add(item).clicked() && current != *level {
+                    chosen = Some(*level);
+                }
+            }
+        });
+    if let Some(level) = chosen {
+        super::soloist::set_quality(app, level);
+    }
+    if !egui::Popup::is_id_open(ui.ctx(), menu_id) {
+        response.on_hover_text(stream_detail(&rows));
+    }
 }
 
-fn stream_detail(
+const STREAM_MENU_ID: &str = "stream-badge-menu";
+
+/// What the playing stream reports, as name and value pairs.
+fn stream_rows(
     locale: crate::i18n::Locale,
     stream: &crate::soloist::quality::Stream,
     normalize: bool,
-) -> String {
-    let mut lines = vec![format!(
-        "{}: {}",
-        gettext(locale, "Format"),
+) -> Vec<(String, String)> {
+    let mut rows = vec![(
+        gettext(locale, "Format").into_owned(),
         if stream.lossless() {
             format!("{} ({})", stream.codec_name(), gettext(locale, "lossless"))
         } else {
             stream.codec_name()
-        }
+        },
     )];
     if let Some(bits) = stream.bit_depth() {
-        lines.push(format!("{}: {bits}-bit", gettext(locale, "Bit depth")));
+        rows.push((
+            gettext(locale, "Bit depth").into_owned(),
+            format!("{bits}-bit"),
+        ));
     }
-    lines.push(format!(
-        "{}: {} kHz",
-        gettext(locale, "Sample rate"),
-        stream.khz()
+    rows.push((
+        gettext(locale, "Sample rate").into_owned(),
+        format!("{} kHz", stream.khz()),
     ));
     if stream.average_bitrate > 0 {
-        lines.push(format!(
-            "{}: {} kbps",
-            gettext(locale, "Bitrate"),
-            stream.kbps()
+        rows.push((
+            gettext(locale, "Bitrate").into_owned(),
+            format!("{} kbps", stream.kbps()),
         ));
     }
     if stream.bitrate > 0 {
-        lines.push(format!(
-            "{}: {} kbps",
-            gettext(locale, "Quality tier"),
-            stream.bitrate / 1000
+        rows.push((
+            gettext(locale, "Quality tier").into_owned(),
+            format!("{} kbps", stream.bitrate / 1000),
         ));
     }
     if !stream.sample_format.is_empty() {
-        lines.push(format!(
-            "{}: {}",
-            gettext(locale, "Decoded as"),
-            stream.sample_format
+        rows.push((
+            gettext(locale, "Decoded as").into_owned(),
+            stream.sample_format.clone(),
         ));
     }
     if !stream.output.is_empty() {
-        lines.push(format!("{}: {}", gettext(locale, "Output"), stream.output));
+        rows.push((
+            gettext(locale, "Output").into_owned(),
+            stream.output.clone(),
+        ));
     }
     let normalization = match stream.gain_db {
         _ if !normalize => gettext(locale, "Off").into_owned(),
@@ -1236,11 +1294,16 @@ fn stream_detail(
         None if stream.normalization.is_empty() => gettext(locale, "On").into_owned(),
         None => stream.normalization.clone(),
     };
-    lines.push(format!(
-        "{}: {normalization}",
-        gettext(locale, "Normalization")
-    ));
-    lines.join("\n")
+    rows.push((gettext(locale, "Normalization").into_owned(), normalization));
+    rows
+}
+
+/// The rows as lines of text, for the badge's tooltip.
+fn stream_detail(rows: &[(String, String)]) -> String {
+    rows.iter()
+        .map(|(name, value)| format!("{name}: {value}"))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[cfg(test)]
