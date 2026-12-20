@@ -4367,3 +4367,9 @@ msgstr "Copiar linha"
 #: src/ui/lyrics.rs
 msgid "Copy from this line"
 msgstr "Copiar a partir desta linha"
+
+#. Translators: Keep {error} unchanged. It is the original failure detail.
+#: src/ui/lyrics.rs
+#, rust-format
+msgid "Couldn't translate the lyrics: {error}"
+msgstr "Não foi possível traduzir a letra: {error}"

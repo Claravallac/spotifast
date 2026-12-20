@@ -363,6 +363,22 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
     };
 
     app.request_lyrics_translation();
+    if app.settings.lyrics_translation
+        && let Loadable::Failed(error) = &app.lyrics_translation
+    {
+        let message = gettext(
+            app.locale,
+            // Translators: Keep {error} unchanged. It is the original failure detail.
+            "Couldn't translate the lyrics: {error}",
+        )
+        .replace("{error}", error);
+        theme::text(ui, message, theme::regular(12.0), palette.secondary);
+        ui.add_space(4.0);
+        if theme::pill_button(ui, &palette, &gettext(app.locale, "Try again"), false).clicked() {
+            app.actions.push(Action::RetryLyricsTranslation);
+        }
+        ui.add_space(8.0);
+    }
     let translation = match &app.lyrics_translation {
         Loadable::Loaded(lines) if app.settings.lyrics_translation => Some(lines.clone()),
         _ => None,

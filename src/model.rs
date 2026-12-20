@@ -1524,6 +1524,8 @@ pub enum Action {
     ToggleLyricsMilkdrop,
     /// Shows or hides each lyric line's translation.
     ToggleLyricsTranslation,
+    /// Asks again for a translation that failed.
+    RetryLyricsTranslation,
     /// The size of the picture in the skinned MilkDrop window, in points.
     SetMilkdropPanel(u32),
     /// How long each MilkDrop preset plays, in seconds.

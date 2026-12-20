@@ -3274,7 +3274,10 @@ impl App {
                     if self.lyrics_translation_uri.as_deref() == Some(uri.as_str()) {
                         self.lyrics_translation = match result {
                             Ok(lines) => Loadable::Loaded(lines),
-                            Err(error) => Loadable::Failed(error),
+                            Err(error) => {
+                                log::warn!("lyrics translation failed: {error}");
+                                Loadable::Failed(error)
+                            }
                         };
                     }
                 }
@@ -14953,6 +14956,10 @@ impl App {
                     self.lyrics_translation = Loadable::NotLoaded;
                 }
                 self.mark_settings_dirty();
+            }
+            Action::RetryLyricsTranslation => {
+                self.lyrics_translation_uri = None;
+                self.lyrics_translation = Loadable::NotLoaded;
             }
             Action::ToggleLyricsMilkdrop => {
                 // Off is a choice of its own, and there is nothing left to be
