@@ -1907,6 +1907,9 @@ pub struct SessionState {
     pub rootlist: Option<CachedRootlist>,
     /// Shuffle mode saved across contexts and restarts.
     pub shuffle_on: bool,
+    /// Smart shuffle, which only counts while `shuffle_on` is set. Sessions
+    /// saved before it existed read as off.
+    pub smart_shuffle: bool,
     /// Local repeat mode ("off", "context" or "track") saved across
     /// restarts. Sessions saved before it existed read as off.
     pub repeat: String,

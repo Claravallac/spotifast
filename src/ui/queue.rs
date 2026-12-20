@@ -736,7 +736,7 @@ fn queue_row(app: &mut App, ui: &mut egui::Ui, index: usize, compact: bool, shif
     else {
         return;
     };
-    widgets::track_row(
+    let (row, _) = widgets::track_row_response(
         ui,
         app,
         TrackRow {
@@ -759,4 +759,13 @@ fn queue_row(app: &mut App, ui: &mut egui::Ui, index: usize, compact: bool, shif
             position: None,
         },
     );
+    // A song Smart shuffle added wears a sparkle in the row's corner.
+    if app.is_smart_suggestion(item.uri()) {
+        widgets::paint_sparkle(
+            ui.painter(),
+            row.rect.left_top() + egui::vec2(7.0, 8.0),
+            3.4,
+            app.palette.accent,
+        );
+    }
 }

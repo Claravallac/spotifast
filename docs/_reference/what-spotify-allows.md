@@ -238,10 +238,13 @@ The Web API and librespot do not provide these features:
   support its protocol. Spotifast's pins are local and are stored in
   `settings.json`. See [issue #31](https://github.com/crmne/spotifast/issues/31).
 - **Editing playlist folders.** librespot can only read them.
-- **Smart Shuffle, Jam, Blend, and similar Spotify features.** Spotify
-  generates these for its own clients. Spotifast only has plain shuffle.
-  A Blend that a Spotify app already made opens like any playlist, with
-  who added each song, but Spotifast cannot start or manage one.
+- **Jam, Blend, and similar Spotify features.** Spotify generates these for
+  its own clients. A Blend that a Spotify app already made opens like any
+  playlist, with who added each song, but Spotifast cannot start or manage one.
+- **Spotify's own Smart Shuffle.** Spotify makes it for its own clients, so
+  Spotifast cannot use it. Its **Smart shuffle** is a separate feature built
+  from what the librespot session offers: the radio of the playing playlist,
+  album, or artist. See [The Queue's Rules](/queue/#smart-shuffle).
 - **Spotify DJ.** Its special playlist context does not expose playable tracks
   to librespot, so Spotifast leaves its card out of Made for you. See
   [librespot issue #1604](https://github.com/librespot-org/librespot/issues/1604).

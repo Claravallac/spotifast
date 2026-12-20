@@ -10,7 +10,7 @@ use crate::player::RepeatMode;
 use crate::theme::{self, Icon};
 use crate::util;
 
-use super::widgets::{PlaylistChecks, SliderEvent, thin_slider, thin_slider_at};
+use super::widgets::{PlaylistChecks, SliderEvent, paint_sparkle, thin_slider, thin_slider_at};
 
 /// How much of the playing art's tint the bar's fill carries.
 const TINT_STRENGTH: f32 = 0.12;
@@ -764,6 +764,12 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
     };
     let hidden = ui.opacity() == 0.0;
 
+    let smart = shuffle && app.smart_shuffle;
+    let shuffle_label = if smart {
+        gettext(app.locale, "Smart shuffle")
+    } else {
+        gettext(app.locale, "Shuffle")
+    };
     let shuffle_color = if shuffle { palette.accent } else { dim };
     let id = transport_id(ui, "shuffle");
     let shuffle_button = theme::icon_button_in_cell(
@@ -779,18 +785,28 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
             palette.text
         },
         hidden,
-        &gettext(app.locale, "Shuffle"),
+        &shuffle_label,
     );
     shuffle_button.widget_info(|| {
         egui::WidgetInfo::selected(
             egui::Role::CheckBox,
             ui.is_enabled(),
             shuffle,
-            gettext(app.locale, "Shuffle"),
+            shuffle_label.to_string(),
         )
     });
+    // Smart shuffle wears a sparkle beside the icon, so the button's third
+    // state reads at a glance.
+    if smart && !hidden {
+        paint_sparkle(
+            ui.painter(),
+            shuffle_button.rect.center() + vec2(8.0, -7.0),
+            3.6,
+            palette.accent,
+        );
+    }
     if shuffle_button.clicked() {
-        app.actions.push(Action::ToggleShuffle);
+        app.actions.push(Action::CycleShuffle);
     }
 
     let id = transport_id(ui, "previous");

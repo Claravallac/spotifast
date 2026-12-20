@@ -187,3 +187,30 @@ counts once, and the notification reports only the rows actually added.
     rewrites the queue by clearing it and re-adding the rest, so it is
     offered only while this computer is the active player. *Next up* rows
     have no such entry; they play from the current context.
+
+## Smart shuffle
+
+The Shuffle button in the player bar has three states: off, shuffle, and
+**Smart shuffle**, which shows a small sparkle beside the icon. Clicking
+cycles through them in that order; turning shuffle off by any other way
+(the `S` key, a media key, the tray) also turns Smart shuffle off. The state
+is remembered across restarts.
+
+With Smart shuffle on, after every third song of the playing playlist, album,
+or artist that begins, Spotifast adds one song to the queue that Spotify's
+radio suggests for that context and that is not in your Liked Songs. When a
+context has no radio of its own (Liked Songs, a radio, Spotify's own mixes),
+the radio of the playing song is used instead. A suggestion:
+
+- is queued behind the songs you queued yourself, and shows a sparkle in the
+  queue;
+- is never a song already playing, queued, suggested earlier in the run, liked,
+  or, for a playlist whose songs are loaded, in the playlist;
+- waits when the radio has no answer yet or when Spotifast does not yet know
+  whether a song is liked; it never guesses.
+
+Smart shuffle works only while this computer is the active player. Spotifast
+cannot make Spotify's own Smart Shuffle (see
+[What Spotify allows](/what-spotify-allows/)), so the suggestions are the
+radio's, not Spotify's personalised ones, and only Liked Songs counts as
+"already in your library".

@@ -1629,6 +1629,39 @@ fn columns(width: f32, row: &TrackRow<'_>) -> Columns {
     }
 }
 
+/// A four-pointed sparkle centred on `center`, the mark of Smart shuffle: on
+/// the Shuffle button, and on the songs it queued. Drawn, not typed: a star
+/// glyph relies on the loaded fonts and rendered as a hollow box on some
+/// machines. Two thin diamonds, one upright and one lying down, make it.
+pub(crate) fn paint_sparkle(
+    painter: &egui::Painter,
+    center: egui::Pos2,
+    radius: f32,
+    color: egui::Color32,
+) {
+    let waist = radius * 0.3;
+    for points in [
+        vec![
+            center + egui::vec2(0.0, -radius),
+            center + egui::vec2(waist, 0.0),
+            center + egui::vec2(0.0, radius),
+            center + egui::vec2(-waist, 0.0),
+        ],
+        vec![
+            center + egui::vec2(-radius, 0.0),
+            center + egui::vec2(0.0, waist),
+            center + egui::vec2(radius, 0.0),
+            center + egui::vec2(0.0, -waist),
+        ],
+    ] {
+        painter.add(egui::Shape::convex_polygon(
+            points,
+            color,
+            egui::Stroke::NONE,
+        ));
+    }
+}
+
 /// Draws one song in a list.
 ///
 /// Returns the selection behavior for a row-body click. The caller supplies

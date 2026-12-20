@@ -252,6 +252,14 @@ msgstr "Concluído"
 msgid "Shuffle"
 msgstr "Ordem aleatória"
 
+#: src/ui/player_bar.rs:791
+msgid "Smart shuffle"
+msgstr "Ordem aleatória inteligente"
+
+#: src/app/smart_shuffle.rs:101
+msgid "Smart shuffle on"
+msgstr "Ordem aleatória inteligente ativada"
+
 #: src/ui/player_bar.rs:806
 msgid "Previous"
 msgstr "Anterior"

@@ -881,6 +881,10 @@ pub struct App {
     )>,
     /// Requested shuffle mode, applied to every context until changed.
     shuffle_wanted: bool,
+    /// Smart shuffle: with shuffle on, songs Spotify's radio suggests join
+    /// the queue (`src/app/smart_shuffle.rs`). Never set while shuffle is off.
+    pub smart_shuffle: bool,
+    smart: smart_shuffle::SmartShuffle,
     /// The repeat mode saved by the last run, which the first local load
     /// starts with: the engine starts at off.
     repeat_wanted: RepeatMode,
@@ -1584,6 +1588,8 @@ impl App {
             played_row: None,
             local_files: None,
             shuffle_wanted: session.shuffle_on,
+            smart_shuffle: session.shuffle_on && session.smart_shuffle,
+            smart: smart_shuffle::SmartShuffle::default(),
             repeat_wanted: RepeatMode::from_api(&session.repeat),
             shuffle_set_at: None,
             unavailable_at: Vec::new(),
@@ -4666,6 +4672,9 @@ impl App {
         self.resume_context = self.playing_context_uri();
         self.resume_track = Some(now.uri.clone());
         self.resume_position_ms = 0;
+        // After the queue has accounted for the song that began, so the
+        // suggestion lands behind whatever the listener queued.
+        self.smart_shuffle_song_started(&now);
         if now.local
             && !now.is_episode
             && let Some(id) = &now.id
@@ -12063,6 +12072,9 @@ impl App {
             *shuffle_first = false;
         }
         self.shuffle_wanted = shuffle;
+        if !shuffle {
+            self.end_smart_shuffle();
+        }
         self.shuffle_set_at = Some(Instant::now());
         self.session_dirty = true;
         if let Some(assumed) = &mut self.assumed_context {
@@ -13255,6 +13267,7 @@ impl App {
                     | Action::VolumeBy(_)
                     | Action::ToggleMute
                     | Action::ToggleShuffle
+                    | Action::CycleShuffle
                     | Action::CycleRepeat
                     | Action::SetShuffle(_)
                     | Action::SetRepeat(_)
@@ -13584,6 +13597,7 @@ impl App {
                     .map_or(self.shuffle_wanted, |now| now.shuffle);
                 self.set_shuffle(!shuffle);
             }
+            Action::CycleShuffle => self.cycle_shuffle(),
             Action::SetShuffle(shuffle) => self.set_shuffle(shuffle),
             Action::CycleRepeat => {
                 let mode = self.now_playing().map(|now| now.repeat).unwrap_or_default();
@@ -15953,6 +15967,7 @@ impl App {
                     .map(|queue| queue.queue.iter().take(30).cloned().collect())
                     .unwrap_or_default(),
                 shuffle_on: self.shuffle_wanted,
+                smart_shuffle: self.smart_shuffle,
                 repeat: self.local_repeat().api_name().into(),
                 sorts: self
                     .table_sorts
@@ -16656,6 +16671,7 @@ fn cover_error(locale: Locale, error: &crate::api::client::ApiError) -> String {
 }
 
 mod radio;
+mod smart_shuffle;
 
 /// A list read before the playback session is up may come from a personal
 /// app, which cannot see Spotify's own playlists. The ones shown keep their

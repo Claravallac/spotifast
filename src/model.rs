@@ -1211,6 +1211,8 @@ pub enum Action {
     VolumeBy(i8),
     ToggleMute,
     ToggleShuffle,
+    /// The player bar's Shuffle button: off, shuffle, then Smart shuffle.
+    CycleShuffle,
     CycleRepeat,
     SetShuffle(bool),
     SetRepeat(crate::player::RepeatMode),

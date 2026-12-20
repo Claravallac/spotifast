@@ -146,6 +146,9 @@ impl App {
         generation: u64,
         result: Result<Vec<Track>, String>,
     ) {
+        if self.receive_smart_radio(seed, generation, &result) {
+            return;
+        }
         let Some(page) = self
             .radio_pages
             .get_mut(seed)

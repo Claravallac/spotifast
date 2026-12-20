@@ -255,6 +255,14 @@ msgstr ""
 msgid "Shuffle"
 msgstr ""
 
+#: src/ui/player_bar.rs:791
+msgid "Smart shuffle"
+msgstr ""
+
+#: src/app/smart_shuffle.rs:101
+msgid "Smart shuffle on"
+msgstr ""
+
 #: src/ui/player_bar.rs:806
 msgid "Previous"
 msgstr ""
