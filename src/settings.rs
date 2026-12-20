@@ -42,6 +42,8 @@ impl LibrarySort {
 #[serde(rename_all = "lowercase")]
 pub enum ThemeChoice {
     Dark,
+    /// Dark with a pure black window, so an OLED screen leaves its pixels off.
+    Amoled,
     Light,
     #[default]
     System,
@@ -164,12 +166,13 @@ impl<'de> Deserialize<'de> for LanguageChoice {
 }
 
 impl ThemeChoice {
-    pub const ALL: [ThemeChoice; 3] = [Self::System, Self::Light, Self::Dark];
+    pub const ALL: [ThemeChoice; 4] = [Self::System, Self::Light, Self::Dark, Self::Amoled];
 
     pub fn label(self, locale: crate::i18n::Locale) -> std::borrow::Cow<'static, str> {
         use crate::i18n::{gettext, pgettext};
         match self {
             Self::Dark => pgettext(locale, "theme", "Dark"),
+            Self::Amoled => gettext(locale, "AMOLED"),
             Self::Light => pgettext(locale, "theme", "Light"),
             Self::System => gettext(locale, "Follow system"),
         }

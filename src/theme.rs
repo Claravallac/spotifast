@@ -62,6 +62,25 @@ impl Palette {
         }
     }
 
+    /// Dark on pure black, for OLED screens: the window is `#000000`, and
+    /// panels and cards step up from it in neutral greys.
+    pub fn amoled() -> Self {
+        Self {
+            window: Color32::BLACK,
+            panel: Color32::from_rgb(0x07, 0x07, 0x07),
+            surface: Color32::from_rgb(0x11, 0x11, 0x11),
+            surface_hover: Color32::from_rgb(0x1b, 0x1b, 0x1b),
+            surface_active: Color32::from_rgb(0x25, 0x25, 0x25),
+            outline: Color32::from_rgb(0x20, 0x20, 0x20),
+            text: Color32::from_rgb(0xf2, 0xf2, 0xf2),
+            secondary: Color32::from_rgb(0xa8, 0xa8, 0xa8),
+            dim: Color32::from_rgb(0x6a, 0x6a, 0x6a),
+            overlay: Color32::from_rgb(0x14, 0x14, 0x14),
+            shadow: Color32::from_black_alpha(200),
+            ..Self::dark()
+        }
+    }
+
     pub fn light() -> Self {
         Self {
             dark: false,

@@ -4310,3 +4310,7 @@ msgstr ""
 "här datorn eller virtuella maskinen har ingen. Installera grafikdrivrutinen "
 "eller slå på GPU-acceleration för den virtuella maskinen. Öppna {url} för "
 "att läsa mer?"
+
+#: src/settings.rs:176
+msgid "AMOLED"
+msgstr "AMOLED"
