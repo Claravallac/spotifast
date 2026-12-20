@@ -784,6 +784,9 @@ pub struct App {
     lyrics_translation_uri: Option<String>,
     /// The lyrics' lines in the app's language, one per line of lyrics.
     pub lyrics_translation: Loadable<Vec<String>>,
+    /// The lyric lines just copied (first, past the last) and when: they
+    /// glow for a moment so the reader sees what went to the clipboard.
+    pub lyrics_copied: Option<(usize, usize, Instant)>,
     pub show_devices: bool,
     pub toasts: Vec<Toast>,
     pub actions: Vec<Action>,
@@ -1542,6 +1545,7 @@ impl App {
             lyrics_line_shown: None,
             lyrics_translation_uri: None,
             lyrics_translation: Loadable::NotLoaded,
+            lyrics_copied: None,
             show_devices: false,
             toasts: Vec::new(),
             actions: Vec::new(),

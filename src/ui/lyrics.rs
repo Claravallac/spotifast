@@ -9,6 +9,9 @@ use crate::theme::{self, Icon};
 
 use super::widgets;
 
+/// How long the lines just copied glow.
+const COPIED_GLOW_SECONDS: f32 = 1.8;
+
 const LINE_SIZE: f32 = 19.0;
 const LINE_GAP: f32 = 10.0;
 /// The gap between lines in full screen, wider than the panel's.
@@ -216,6 +219,7 @@ pub fn side_panel(app: &mut App, ui: &mut egui::Ui) {
                     .clicked()
                 {
                     let text = lyrics_text(&lyrics.lines, 0);
+                    app.lyrics_copied = Some((0, lyrics.lines.len(), std::time::Instant::now()));
                     app.actions.push(Action::CopyText(text));
                 }
                 let loaded = matches!(&app.lyrics, Loadable::Loaded(Some(_)));
@@ -383,6 +387,16 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
         Loadable::Loaded(lines) if app.settings.lyrics_translation => Some(lines.clone()),
         _ => None,
     };
+    // The lines just copied glow, fading out; nothing is left once it ends.
+    let copied = app.lyrics_copied.and_then(|(from, to, at)| {
+        let fade = 1.0 - at.elapsed().as_secs_f32() / COPIED_GLOW_SECONDS;
+        (fade > 0.0).then_some((from, to, fade))
+    });
+    if copied.is_some() {
+        ui.ctx().request_repaint();
+    } else {
+        app.lyrics_copied = None;
+    }
     let active = lyrics.active_line(now.position_ms);
     let follow = app.lyrics_following && app.lyrics_line_shown != Some(active);
     // The line being sung is bold and in the accent colour; every other
@@ -456,6 +470,7 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
                     sung_height = rect.height();
                 }
                 last_bottom = rect.bottom();
+                let line_top = rect.top();
                 if let Some(translated) = translation_under(
                     ui,
                     &line.text,
@@ -464,6 +479,16 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
                 ) {
                     last_bottom = translated.bottom();
                 }
+                if let Some((from, to, fade)) = copied
+                    && (from..to).contains(&index)
+                {
+                    let glow = egui::Rect::from_x_y_ranges(
+                        ui.max_rect().x_range(),
+                        (line_top - LINE_GAP / 2.0)..=(last_bottom + LINE_GAP / 2.0),
+                    );
+                    ui.painter()
+                        .rect_filled(glow, 6.0, palette.accent.gamma_multiply(0.25 * fade));
+                }
                 fastframe_ui::Menu::new().show_context(&response, |menu| {
                     if widgets::menu_item(
                         menu,
@@ -471,6 +496,7 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
                         Some(Icon::Copy),
                         &gettext(app.locale, "Copy line"),
                     ) {
+                        app.lyrics_copied = Some((index, index + 1, std::time::Instant::now()));
                         app.actions.push(Action::CopyText(line.text.clone()));
                     }
                     if widgets::menu_item(
@@ -479,6 +505,8 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
                         Some(Icon::Copy),
                         &gettext(app.locale, "Copy from this line"),
                     ) {
+                        app.lyrics_copied =
+                            Some((index, lyrics.lines.len(), std::time::Instant::now()));
                         app.actions
                             .push(Action::CopyText(lyrics_text(&lyrics.lines, index)));
                     }
