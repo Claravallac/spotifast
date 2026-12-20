@@ -59,6 +59,48 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                         }
                     });
                 }
+                Dialog::PlusUpdate(release) => {
+                    theme::text(ui, gettext(locale, "Spotifast+ update available"), theme::bold(20.0), palette.text);
+                    ui.add_space(8.0);
+                    let current = crate::plus::build().unwrap_or_default();
+                    ui.add(egui::Label::new(egui::RichText::new(
+                        // Translators: {build} and {current} are build numbers.
+                        gettext(locale, "Build {build} is out, and you have build {current}. Download it from the release page and replace this copy.")
+                            .replace("{build}", &release.build.to_string())
+                            .replace("{current}", &current.to_string()),
+                    ).font(theme::regular(14.0)).color(palette.secondary)).wrap());
+                    if !release.notes.is_empty() {
+                        ui.add_space(10.0);
+                        egui::ScrollArea::vertical().max_height(200.0).auto_shrink([false, true]).show(ui, |ui| {
+                            ui.add(egui::Label::new(egui::RichText::new(&release.notes)
+                                .font(theme::regular(13.0)).color(palette.text)).wrap());
+                        });
+                    }
+                    ui.add_space(20.0);
+                    buttons(ui, |ui| {
+                        if theme::pill_button(ui, &palette, &gettext(locale, "Open release page"), true).clicked() {
+                            app.actions.push(Action::OpenUrl(release.url.clone()));
+                            app.actions.push(Action::CloseDialog);
+                        }
+                        if theme::pill_button(ui, &palette, &gettext(locale, "Not now"), false).clicked() {
+                            app.actions.push(Action::CloseDialog);
+                        }
+                    });
+                }
+                Dialog::ConfirmVanillaUpdate => {
+                    theme::text(ui, gettext(locale, "Update to the official Spotifast?"), theme::bold(20.0), palette.text);
+                    ui.add_space(8.0);
+                    ui.add(egui::Label::new(egui::RichText::new(gettext(locale, "This is Spotifast+, a modified version. The official update replaces it, and the changes in Spotifast+ will no longer be available.")).font(theme::regular(14.0)).color(palette.secondary)).wrap());
+                    ui.add_space(20.0);
+                    buttons(ui, |ui| {
+                        if theme::pill_button(ui, &palette, &gettext(locale, "Update anyway"), true).clicked() {
+                            app.actions.push(Action::ConfirmVanillaUpdate);
+                        }
+                        if theme::pill_button(ui, &palette, &gettext(locale, "Cancel"), false).clicked() {
+                            app.actions.push(Action::CloseDialog);
+                        }
+                    });
+                }
                 Dialog::CreatePlaylist { .. } => create_playlist(app, ui),
                 Dialog::EditPlaylist { .. } => edit_playlist(app, ui),
                 Dialog::ConfirmDeletePlaylist { id, name, owned } => {

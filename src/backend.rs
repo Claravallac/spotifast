@@ -911,6 +911,10 @@ pub enum Command {
     },
     /// The words of a track, from LRCLIB.
     Lyrics(Box<LyricsRequest>),
+    /// Looks for a Spotifast+ build newer than this one.
+    CheckPlusUpdate {
+        manual: bool,
+    },
     /// The lines of a track's lyrics in another language.
     TranslateLyrics(Box<TranslateRequest>),
     /// The account's playlist tree, folders and all, from the session.
@@ -1139,6 +1143,11 @@ pub enum Event {
     Lyrics {
         uri: String,
         result: Result<Option<crate::lyrics::Lyrics>, String>,
+    },
+    /// The newest Spotifast+ build after this one, if there is one.
+    PlusUpdate {
+        manual: bool,
+        result: Result<Option<crate::plus::Release>, String>,
     },
     /// The lyrics' lines in the reader's language, one per line sent.
     LyricsTranslation {
@@ -2868,6 +2877,7 @@ impl Worker {
                 }
                 Command::Lyrics(request) => self.fetch_lyrics(*request),
                 Command::TranslateLyrics(request) => self.translate_lyrics(*request),
+                Command::CheckPlusUpdate { manual } => self.check_plus_update(manual),
                 Command::Rootlist => self.fetch_rootlist(),
                 Command::RootlistFinished { generation, result } => {
                     self.on_rootlist_finished(generation, result);
@@ -4968,6 +4978,23 @@ impl Worker {
             result,
         });
         self.start_album_type_lookup();
+    }
+
+    fn check_plus_update(&self, manual: bool) {
+        let http = self.http.client();
+        let events = self.events.clone();
+        let waker = self.waker.clone();
+        tokio::spawn(async move {
+            let result = match (http, crate::plus::build()) {
+                (Ok(http), Some(current)) => crate::plus::latest(&http, current)
+                    .await
+                    .map_err(|error| format!("{error:#}")),
+                (Ok(_), None) => Ok(None),
+                (Err(error), _) => Err(error),
+            };
+            let _ = events.send(Event::PlusUpdate { manual, result });
+            waker.wake();
+        });
     }
 
     fn translate_lyrics(&self, request: TranslateRequest) {

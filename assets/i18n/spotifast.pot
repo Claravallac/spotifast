@@ -4163,3 +4163,46 @@ msgstr ""
 #, rust-format
 msgid "Couldn't translate the lyrics: {error}"
 msgstr ""
+
+#: src/ui/dialogs.rs
+msgid "Spotifast+ update available"
+msgstr ""
+
+#: src/ui/dialogs.rs
+#, rust-format
+msgid "Build {build} is out, and you have build {current}. Download it from the release page and replace this copy."
+msgstr ""
+
+#: src/ui/dialogs.rs
+msgid "Open release page"
+msgstr ""
+
+#: src/ui/dialogs.rs
+msgid "Update to the official Spotifast?"
+msgstr ""
+
+#: src/ui/dialogs.rs
+msgid "This is Spotifast+, a modified version. The official update replaces it, and the changes in Spotifast+ will no longer be available."
+msgstr ""
+
+#: src/ui/dialogs.rs
+msgid "Update anyway"
+msgstr ""
+
+#: src/ui/dialogs.rs
+msgid "Check for Spotifast+ builds"
+msgstr ""
+
+#: src/ui/dialogs.rs
+msgid "Spotifast+ is up to date"
+msgstr ""
+
+#: src/ui/dialogs.rs
+#, rust-format
+msgid "Spotifast+ build {build} is available"
+msgstr ""
+
+#: src/ui/dialogs.rs
+#, rust-format
+msgid "Couldn't check for Spotifast+ builds: {error}"
+msgstr ""

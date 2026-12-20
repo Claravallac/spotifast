@@ -497,7 +497,7 @@ pub(crate) fn run() -> eframe::Result<()> {
         let relaunch =
             relaunch_arguments(cli.link.as_deref(), cli.device_name.as_deref(), cli.verbose);
         if spotifast::updates::install_kept(
-            settings.update_automatically,
+            settings.update_automatically && !spotifast::plus::is_mod(),
             Some(&newest_run),
             relaunch,
         ) {

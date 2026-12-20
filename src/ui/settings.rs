@@ -2555,6 +2555,17 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 if theme::soft_button(
                     ui,
                     &palette,
+                    Some(Icon::Refresh),
+                    &gettext(locale, "Check for Spotifast+ builds"),
+                    false,
+                )
+                .clicked()
+                {
+                    app.actions.push(Action::CheckPlusUpdate);
+                }
+                if theme::soft_button(
+                    ui,
+                    &palette,
                     Some(Icon::ExternalLink),
                     &release_notes,
                     false,

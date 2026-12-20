@@ -780,6 +780,12 @@ pub struct App {
     /// the first line), so it moves once per change; `None` until it has
     /// positioned itself at all for this track.
     pub lyrics_line_shown: Option<Option<usize>>,
+    /// A Spotifast+ build newer than this one, once found.
+    pub plus_update: Option<crate::plus::Release>,
+    /// This run has looked for a newer Spotifast+ build.
+    plus_checked: bool,
+    /// The person accepted that the official update replaces Spotifast+.
+    vanilla_update_confirmed: bool,
     /// The track the translation below is for, once asked for.
     lyrics_translation_uri: Option<String>,
     /// The lyrics' lines in the app's language, one per line of lyrics.
@@ -1543,6 +1549,9 @@ impl App {
             lyrics: Loadable::NotLoaded,
             lyrics_following: true,
             lyrics_line_shown: None,
+            plus_update: None,
+            plus_checked: false,
+            vanilla_update_confirmed: false,
             lyrics_translation_uri: None,
             lyrics_translation: Loadable::NotLoaded,
             lyrics_copied: None,
@@ -3274,6 +3283,41 @@ impl App {
                         };
                     }
                 }
+                Event::PlusUpdate { manual, result } => match result {
+                    Ok(Some(release)) => {
+                        let fresh = self.plus_update.as_ref() != Some(&release);
+                        self.plus_update = Some(release.clone());
+                        if manual || fresh {
+                            if self.dialog.is_none() {
+                                self.dialog = Some(Dialog::PlusUpdate(release));
+                            } else {
+                                self.toast(
+                                    // Translators: {build} is a build number.
+                                    gettext(self.locale, "Spotifast+ build {build} is available")
+                                        .replace("{build}", &release.build.to_string()),
+                                );
+                            }
+                        }
+                    }
+                    Ok(None) => {
+                        if manual {
+                            self.toast(gettext(self.locale, "Spotifast+ is up to date"));
+                        }
+                    }
+                    Err(error) => {
+                        log::warn!("Spotifast+ update check failed: {error}");
+                        if manual {
+                            self.toast_error(
+                                // Translators: Keep {error} unchanged. It is the original failure detail.
+                                gettext(
+                                    self.locale,
+                                    "Couldn't check for Spotifast+ builds: {error}",
+                                )
+                                .replace("{error}", &error),
+                            );
+                        }
+                    }
+                },
                 Event::LyricsTranslation { uri, result } => {
                     if self.lyrics_translation_uri.as_deref() == Some(uri.as_str()) {
                         self.lyrics_translation = match result {
@@ -4946,6 +4990,12 @@ impl App {
                 .is_none_or(|at| at.elapsed() >= crate::updates::CHECK_INTERVAL)
         {
             self.check_for_updates(false);
+        }
+        // This fork's own channel, looked at once a run.
+        if !self.plus_checked && crate::plus::is_mod() && !self.offline && self.is_connected() {
+            self.plus_checked = true;
+            self.backend
+                .send(Command::CheckPlusUpdate { manual: false });
         }
         // The step stays held while automatic updates are off, so turning
         // them back on picks it up.
@@ -14310,6 +14360,18 @@ impl App {
                 }
             }
             Action::CheckForUpdates => self.check_for_updates(true),
+            Action::CheckPlusUpdate => {
+                if crate::plus::is_mod() {
+                    self.backend.send(Command::CheckPlusUpdate { manual: true });
+                } else {
+                    self.toast(gettext(self.locale, "Spotifast+ is up to date"));
+                }
+            }
+            Action::ConfirmVanillaUpdate => {
+                self.vanilla_update_confirmed = true;
+                self.dialog = self.duplicate_prompts.pop_front();
+                self.actions.push(Action::DownloadUpdate);
+            }
             Action::ShowUpdate => {
                 self.show_update = true;
                 // The check that finds a release says whether this copy can
@@ -14319,7 +14381,11 @@ impl App {
                 }
             }
             Action::DownloadUpdate => {
-                if matches!(
+                // The official release replaces Spotifast+ with the vanilla
+                // app: ask first, once.
+                if crate::plus::is_mod() && !self.vanilla_update_confirmed {
+                    self.dialog = Some(Dialog::ConfirmVanillaUpdate);
+                } else if matches!(
                     self.update_download,
                     crate::updates::DownloadState::Idle | crate::updates::DownloadState::Failed(_)
                 ) && let Some(release) = self.update.clone()
@@ -15474,7 +15540,7 @@ impl App {
         self.update.as_ref().map(|release| {
             crate::updates::offer(
                 &release.version,
-                self.settings.update_automatically,
+                self.settings.update_automatically && !crate::plus::is_mod(),
                 self.settings.newest_run.as_deref(),
             )
         })

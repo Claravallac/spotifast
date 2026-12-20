@@ -4216,3 +4216,46 @@ msgstr "Copy from this line"
 #, rust-format
 msgid "Couldn't translate the lyrics: {error}"
 msgstr "Couldn't translate the lyrics: {error}"
+
+#: src/ui/dialogs.rs
+msgid "Spotifast+ update available"
+msgstr "Spotifast+ update available"
+
+#: src/ui/dialogs.rs
+#, rust-format
+msgid "Build {build} is out, and you have build {current}. Download it from the release page and replace this copy."
+msgstr "Build {build} is out, and you have build {current}. Download it from the release page and replace this copy."
+
+#: src/ui/dialogs.rs
+msgid "Open release page"
+msgstr "Open release page"
+
+#: src/ui/dialogs.rs
+msgid "Update to the official Spotifast?"
+msgstr "Update to the official Spotifast?"
+
+#: src/ui/dialogs.rs
+msgid "This is Spotifast+, a modified version. The official update replaces it, and the changes in Spotifast+ will no longer be available."
+msgstr "This is Spotifast+, a modified version. The official update replaces it, and the changes in Spotifast+ will no longer be available."
+
+#: src/ui/dialogs.rs
+msgid "Update anyway"
+msgstr "Update anyway"
+
+#: src/ui/dialogs.rs
+msgid "Check for Spotifast+ builds"
+msgstr "Check for Spotifast+ builds"
+
+#: src/ui/dialogs.rs
+msgid "Spotifast+ is up to date"
+msgstr "Spotifast+ is up to date"
+
+#: src/ui/dialogs.rs
+#, rust-format
+msgid "Spotifast+ build {build} is available"
+msgstr "Spotifast+ build {build} is available"
+
+#: src/ui/dialogs.rs
+#, rust-format
+msgid "Couldn't check for Spotifast+ builds: {error}"
+msgstr "Couldn't check for Spotifast+ builds: {error}"

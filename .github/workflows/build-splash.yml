@@ -68,7 +68,11 @@ jobs:
       - name: MSVC environment
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
+      # The build number the app compares with this repository's releases
+      # to tell the person a newer Spotifast+ build exists.
       - run: cargo build --release --target ${{ matrix.target }}
+        env:
+          SPOTIFAST_BUILD: ${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: spotifast-${{ matrix.target }}
