@@ -4351,3 +4351,11 @@ msgstr ""
 #: src/settings.rs:176
 msgid "AMOLED"
 msgstr "AMOLED"
+
+#: src/ui/player_bar.rs:791
+msgid "Smart shuffle"
+msgstr "Smart shuffle"
+
+#: src/app/smart_shuffle.rs:101
+msgid "Smart shuffle on"
+msgstr "Smart shuffle on"

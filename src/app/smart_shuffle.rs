@@ -112,7 +112,7 @@ impl App {
         self.toast(gettext(self.locale, "Smart shuffle on"));
         if let Some(now) = self
             .now_playing_live()
-            .filter(|now| now.local && !now.is_episode)
+            .filter(|now| !now.is_episode && self.smart_shuffle_plays_here(now))
         {
             self.smart.pool_key = self.playing_context_uri().unwrap_or_default();
             self.smart_shuffle_refill(&now.uri);
@@ -128,6 +128,13 @@ impl App {
         self.smart = SmartShuffle::default();
     }
 
+    /// Whether the song plays where Smart shuffle can queue for it: on the
+    /// built-in player, or on the Soloist this computer runs, whose queue is
+    /// written through the Web API.
+    fn smart_shuffle_plays_here(&self, now: &NowPlaying) -> bool {
+        (now.local && self.queue_locally_reorderable()) || self.targets_own_soloist()
+    }
+
     /// Whether the queue should mark `uri` as a song Smart shuffle added.
     pub fn is_smart_suggestion(&self, uri: &str) -> bool {
         self.smart.offered.contains(uri)
@@ -138,9 +145,8 @@ impl App {
     pub(super) fn smart_shuffle_song_started(&mut self, now: &NowPlaying) {
         if !self.smart_shuffle
             || !now.shuffle
-            || !now.local
             || now.is_episode
-            || !self.queue_locally_reorderable()
+            || !self.smart_shuffle_plays_here(now)
         {
             return;
         }
@@ -318,7 +324,12 @@ mod tests {
             "spotify:track:playing",
             &HashSet::new(),
             &[],
-            |uri| saved.iter().find(|(known, _)| *known == uri).map(|(_, v)| *v),
+            |uri| {
+                saved
+                    .iter()
+                    .find(|(known, _)| *known == uri)
+                    .map(|(_, v)| *v)
+            },
             |uri| in_context.contains(&uri),
         )
     }
@@ -365,7 +376,11 @@ mod tests {
         assert_eq!(pick(&pool, &[], &[]), None);
         assert_eq!(pick(&pool, &[("spotify:track:a", true)], &[]), None);
         assert_eq!(
-            pick(&pool, &[("spotify:track:a", true), ("spotify:track:b", false)], &[]),
+            pick(
+                &pool,
+                &[("spotify:track:a", true), ("spotify:track:b", false)],
+                &[]
+            ),
             Some(1)
         );
     }
@@ -385,7 +400,12 @@ mod tests {
             "spotify:track:playing",
             &HashSet::from(["spotify:track:offered".to_string()]),
             &["spotify:track:queued".to_string()],
-            |uri| saved.iter().find(|(known, _)| *known == uri).map(|(_, v)| *v),
+            |uri| {
+                saved
+                    .iter()
+                    .find(|(known, _)| *known == uri)
+                    .map(|(_, v)| *v)
+            },
             |uri| uri == "spotify:track:in-context",
         );
         assert_eq!(picked, Some(4));
