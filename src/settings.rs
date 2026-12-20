@@ -458,6 +458,9 @@ pub struct Settings {
     /// MilkDrop rather than the cover's art behind full screen lyrics.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lyrics_milkdrop: bool,
+    /// Each lyric line has its translation under it, in the app's language.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lyrics_translation: bool,
     /// The MilkDrop window's size in logical points, when not full-screen.
     pub milkdrop_size: [f32; 2],
     /// Which proxy to use. Older files without this field stay on `system`.
@@ -593,6 +596,7 @@ impl Default for Settings {
             milkdrop_fullscreen: false,
             milkdrop_panel_height: 232,
             lyrics_milkdrop: false,
+            lyrics_translation: false,
             milkdrop_size: crate::milkdrop::DEFAULT_SIZE,
             proxy_mode: ProxyMode::System,
             proxy: String::new(),

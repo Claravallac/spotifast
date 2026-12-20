@@ -4333,3 +4333,19 @@ msgstr "Smart shuffle"
 #: src/app/smart_shuffle.rs:101
 msgid "Smart shuffle on"
 msgstr "Smart shuffle on"
+
+#: src/ui/lyrics.rs
+msgid "Translate lyrics"
+msgstr "Translate lyrics"
+
+#: src/ui/lyrics.rs
+msgid "Copy lyrics"
+msgstr "Copy lyrics"
+
+#: src/ui/lyrics.rs
+msgid "Copy line"
+msgstr "Copy line"
+
+#: src/ui/lyrics.rs
+msgid "Copy from this line"
+msgstr "Copy from this line"

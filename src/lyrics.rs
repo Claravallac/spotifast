@@ -725,6 +725,110 @@ fn leading_stamp(text: &str) -> Option<(u32, usize)> {
     Some((minutes * 60_000 + seconds * 1_000 + fraction_ms, close + 2))
 }
 
+// ---- translation ------------------------------------------------------------
+
+const TRANSLATE_API: &str = "https://translate.googleapis.com/translate_a/single";
+/// A request carries this many lines at most, and about this many bytes.
+const TRANSLATE_LINES: usize = 60;
+const TRANSLATE_BYTES: usize = 1500;
+
+/// The language code the translator knows for one of the app's locale tags.
+pub fn translation_target(tag: &str) -> &str {
+    match tag {
+        "zh-Hans" => "zh-CN",
+        "zh-Hant" => "zh-TW",
+        other => other.split('-').next().unwrap_or(other),
+    }
+}
+
+/// Translates each of `lines` into `target`, keeping their order: the answer
+/// has exactly one entry per line, empty where the line is. Uses the public
+/// endpoint behind the Google Translate web page, which needs no account.
+pub async fn translate(
+    http: &reqwest::Client,
+    lines: &[String],
+    target: &str,
+) -> Result<Vec<String>> {
+    let mut translated = Vec::with_capacity(lines.len());
+    let mut start = 0;
+    while start < lines.len() {
+        let mut end = start;
+        let mut bytes = 0;
+        while end < lines.len()
+            && end - start < TRANSLATE_LINES
+            && (end == start || bytes + lines[end].len() < TRANSLATE_BYTES)
+        {
+            bytes += lines[end].len() + 1;
+            end += 1;
+        }
+        translated.extend(translate_chunk(http, &lines[start..end], target).await?);
+        start = end;
+    }
+    Ok(translated)
+}
+
+async fn translate_chunk(
+    http: &reqwest::Client,
+    chunk: &[String],
+    target: &str,
+) -> Result<Vec<String>> {
+    let text = chunk
+        .iter()
+        .map(|line| line.replace('\n', " "))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let joined = translate_text(http, &text, target).await?;
+    let parts: Vec<&str> = joined.split('\n').collect();
+    if parts.len() == chunk.len() {
+        return Ok(parts
+            .into_iter()
+            .map(|part| part.trim().to_owned())
+            .collect());
+    }
+    // The translator merged or split lines, so the answer no longer lines up
+    // with the song: ask for each line by itself.
+    let mut each = Vec::with_capacity(chunk.len());
+    for line in chunk {
+        if line.trim().is_empty() {
+            each.push(String::new());
+        } else {
+            each.push(translate_text(http, line, target).await?.trim().to_owned());
+        }
+    }
+    Ok(each)
+}
+
+async fn translate_text(http: &reqwest::Client, text: &str, target: &str) -> Result<String> {
+    let json: serde_json::Value = tokio::time::timeout(
+        Duration::from_secs(15),
+        http.get(TRANSLATE_API)
+            .query(&[
+                ("client", "gtx"),
+                ("sl", "auto"),
+                ("tl", target),
+                ("dt", "t"),
+                ("q", text),
+            ])
+            .send(),
+    )
+    .await
+    .context("the translator did not respond in time")?
+    .context("could not reach the translator")?
+    .error_for_status()
+    .context("the translator refused the request")?
+    .json()
+    .await
+    .context("the translator's answer was not understood")?;
+    let segments = json
+        .get(0)
+        .and_then(|value| value.as_array())
+        .context("the translator sent no translation")?;
+    Ok(segments
+        .iter()
+        .filter_map(|segment| segment.get(0).and_then(|part| part.as_str()))
+        .collect())
+}
+
 // ---- cache ------------------------------------------------------------------
 
 #[derive(Serialize, Deserialize)]

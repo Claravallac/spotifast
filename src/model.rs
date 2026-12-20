@@ -1522,6 +1522,8 @@ pub enum Action {
     LeaveImmersive,
     /// Puts MilkDrop behind full screen lyrics, or the cover's art back.
     ToggleLyricsMilkdrop,
+    /// Shows or hides each lyric line's translation.
+    ToggleLyricsTranslation,
     /// The size of the picture in the skinned MilkDrop window, in points.
     SetMilkdropPanel(u32),
     /// How long each MilkDrop preset plays, in seconds.

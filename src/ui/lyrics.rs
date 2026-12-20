@@ -182,6 +182,42 @@ pub fn side_panel(app: &mut App, ui: &mut egui::Ui) {
                 {
                     app.actions.push(Action::SetLyricsFullscreen(true));
                 }
+                let translating = app.settings.lyrics_translation;
+                if theme::icon_button(
+                    ui,
+                    Icon::Globe,
+                    18.0,
+                    if translating {
+                        palette.accent
+                    } else {
+                        palette.secondary
+                    },
+                    if translating {
+                        palette.accent_hover
+                    } else {
+                        palette.text
+                    },
+                    &gettext(app.locale, "Translate lyrics"),
+                )
+                .clicked()
+                {
+                    app.actions.push(Action::ToggleLyricsTranslation);
+                }
+                if let Loadable::Loaded(Some(lyrics)) = &app.lyrics
+                    && !lyrics.instrumental
+                    && theme::icon_button(
+                        ui,
+                        Icon::Copy,
+                        18.0,
+                        palette.secondary,
+                        palette.text,
+                        &gettext(app.locale, "Copy lyrics"),
+                    )
+                    .clicked()
+                {
+                    let text = lyrics_text(&lyrics.lines, 0);
+                    app.actions.push(Action::CopyText(text));
+                }
                 let loaded = matches!(&app.lyrics, Loadable::Loaded(Some(_)));
                 if loaded
                     && !app.lyrics_following
@@ -208,6 +244,40 @@ pub fn side_panel(app: &mut App, ui: &mut egui::Ui) {
         app.settings.lyrics_width = current_width;
         app.actions.push(Action::SettingsChanged);
     }
+}
+
+/// The lines from `from` to the end, one to a line of text.
+fn lyrics_text(lines: &[crate::lyrics::Line], from: usize) -> String {
+    lines
+        .iter()
+        .skip(from)
+        .map(|line| line.text.as_str())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Under each line, in a smaller size: what the line says in the app's
+/// language. Nothing for a line the translator left as it was.
+fn translation_under(
+    ui: &mut egui::Ui,
+    original: &str,
+    translated: Option<&String>,
+    color: Color32,
+) -> Option<Rect> {
+    let translated = translated?.trim();
+    if translated.is_empty() || translated.to_lowercase() == original.trim().to_lowercase() {
+        return None;
+    }
+    ui.add_space(2.0);
+    let response = ui.add(
+        egui::Label::new(
+            egui::RichText::new(translated)
+                .font(theme::regular(LINE_SIZE - 5.0))
+                .color(color.gamma_multiply(0.8)),
+        )
+        .sense(Sense::hover()),
+    );
+    Some(response.rect)
 }
 
 fn contents(app: &mut App, ui: &mut egui::Ui) {
@@ -292,6 +362,11 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
         Loadable::Loaded(Some(lyrics)) => lyrics.clone(),
     };
 
+    app.request_lyrics_translation();
+    let translation = match &app.lyrics_translation {
+        Loadable::Loaded(lines) if app.settings.lyrics_translation => Some(lines.clone()),
+        _ => None,
+    };
     let active = lyrics.active_line(now.position_ms);
     let follow = app.lyrics_following && app.lyrics_line_shown != Some(active);
     // The line being sung is bold and in the accent colour; every other
@@ -338,11 +413,9 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
                 } else {
                     line.text.as_str()
                 };
-                let sense = if lyrics.synced {
-                    Sense::click()
-                } else {
-                    Sense::hover()
-                };
+                // Every line senses clicks, for its context menu; only timed
+                // lyrics seek on a click.
+                let sense = Sense::click();
                 let response = if crate::bidi::is_rtl(text) {
                     let galley = crate::bidi::layout(
                         ui.painter(),
@@ -367,6 +440,33 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
                     sung_height = rect.height();
                 }
                 last_bottom = rect.bottom();
+                if let Some(translated) = translation_under(
+                    ui,
+                    &line.text,
+                    translation.as_ref().and_then(|lines| lines.get(index)),
+                    color,
+                ) {
+                    last_bottom = translated.bottom();
+                }
+                fastframe_ui::Menu::new().show_context(&response, |menu| {
+                    if widgets::menu_item(
+                        menu,
+                        &palette,
+                        Some(Icon::Copy),
+                        &gettext(app.locale, "Copy line"),
+                    ) {
+                        app.actions.push(Action::CopyText(line.text.clone()));
+                    }
+                    if widgets::menu_item(
+                        menu,
+                        &palette,
+                        Some(Icon::Copy),
+                        &gettext(app.locale, "Copy from this line"),
+                    ) {
+                        app.actions
+                            .push(Action::CopyText(lyrics_text(&lyrics.lines, index)));
+                    }
+                });
                 if lyrics.synced
                     && response.clicked()
                     && let Some(at_ms) = line.at_ms

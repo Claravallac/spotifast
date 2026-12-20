@@ -14,7 +14,7 @@ use crate::api::models::{
 };
 use crate::backend::{
     ApiRequest, ApiResponse, AuthStatus, Backend, Command, Event, LocalPlayback, LyricsRequest,
-    PLAYLIST_PAGE_SIZE, PlaylistCacheRows, RecentsFor, RemoteAction, Waker,
+    PLAYLIST_PAGE_SIZE, PlaylistCacheRows, RecentsFor, RemoteAction, TranslateRequest, Waker,
 };
 use crate::i18n::{Locale, gettext, ngettext};
 use crate::model::QueueTab;
@@ -780,6 +780,10 @@ pub struct App {
     /// the first line), so it moves once per change; `None` until it has
     /// positioned itself at all for this track.
     pub lyrics_line_shown: Option<Option<usize>>,
+    /// The track the translation below is for, once asked for.
+    lyrics_translation_uri: Option<String>,
+    /// The lyrics' lines in the app's language, one per line of lyrics.
+    pub lyrics_translation: Loadable<Vec<String>>,
     pub show_devices: bool,
     pub toasts: Vec<Toast>,
     pub actions: Vec<Action>,
@@ -1536,6 +1540,8 @@ impl App {
             lyrics: Loadable::NotLoaded,
             lyrics_following: true,
             lyrics_line_shown: None,
+            lyrics_translation_uri: None,
+            lyrics_translation: Loadable::NotLoaded,
             show_devices: false,
             toasts: Vec::new(),
             actions: Vec::new(),
@@ -3264,6 +3270,14 @@ impl App {
                         };
                     }
                 }
+                Event::LyricsTranslation { uri, result } => {
+                    if self.lyrics_translation_uri.as_deref() == Some(uri.as_str()) {
+                        self.lyrics_translation = match result {
+                            Ok(lines) => Loadable::Loaded(lines),
+                            Err(error) => Loadable::Failed(error),
+                        };
+                    }
+                }
                 Event::PlaylistCache {
                     account_id,
                     id,
@@ -4804,6 +4818,33 @@ impl App {
             },
             local_file,
         })));
+    }
+
+    /// Asks for the translation of the lyrics on screen, when translations
+    /// are on and this track's has not been asked for. One try per track:
+    /// a failure stays until the toggle is used again.
+    pub fn request_lyrics_translation(&mut self) {
+        if !self.settings.lyrics_translation {
+            return;
+        }
+        let Some(uri) = self.lyrics_uri.clone() else {
+            return;
+        };
+        let Loadable::Loaded(Some(lyrics)) = &self.lyrics else {
+            return;
+        };
+        if lyrics.instrumental || self.lyrics_translation_uri.as_deref() == Some(uri.as_str()) {
+            return;
+        }
+        let lines: Vec<String> = lyrics.lines.iter().map(|line| line.text.clone()).collect();
+        self.lyrics_translation_uri = Some(uri.clone());
+        self.lyrics_translation = Loadable::Loading;
+        self.backend
+            .send(Command::TranslateLyrics(Box::new(TranslateRequest {
+                uri,
+                lines,
+                target: crate::lyrics::translation_target(self.locale.tag()).to_owned(),
+            })));
     }
 
     /// Pushes the Winamp window's always-on-top level to the live window.
@@ -14904,6 +14945,15 @@ impl App {
                 }
             }
             Action::LeaveImmersive => self.end_immersive(),
+            Action::ToggleLyricsTranslation => {
+                self.settings.lyrics_translation = !self.settings.lyrics_translation;
+                // A failed try is made again when it is switched back on.
+                if matches!(self.lyrics_translation, Loadable::Failed(_)) {
+                    self.lyrics_translation_uri = None;
+                    self.lyrics_translation = Loadable::NotLoaded;
+                }
+                self.mark_settings_dirty();
+            }
             Action::ToggleLyricsMilkdrop => {
                 // Off is a choice of its own, and there is nothing left to be
                 // immersed in; the mode's memory of the backdrop goes with it.

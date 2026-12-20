@@ -4141,3 +4141,19 @@ msgstr ""
 #: src/settings.rs:176
 msgid "AMOLED"
 msgstr ""
+
+#: src/ui/lyrics.rs
+msgid "Translate lyrics"
+msgstr ""
+
+#: src/ui/lyrics.rs
+msgid "Copy lyrics"
+msgstr ""
+
+#: src/ui/lyrics.rs
+msgid "Copy line"
+msgstr ""
+
+#: src/ui/lyrics.rs
+msgid "Copy from this line"
+msgstr ""

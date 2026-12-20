@@ -911,6 +911,8 @@ pub enum Command {
     },
     /// The words of a track, from LRCLIB.
     Lyrics(Box<LyricsRequest>),
+    /// The lines of a track's lyrics in another language.
+    TranslateLyrics(Box<TranslateRequest>),
     /// The account's playlist tree, folders and all, from the session.
     Rootlist,
     /// Internal: a rootlist read completed for this signed-in session.
@@ -1028,6 +1030,14 @@ pub enum Command {
     },
 }
 
+pub struct TranslateRequest {
+    /// The track the answer is for, so a stale one is ignored.
+    pub uri: String,
+    pub lines: Vec<String>,
+    /// The translator's code for the language to write them in.
+    pub target: String,
+}
+
 pub struct LyricsRequest {
     /// The track the answer is for, so a stale one is ignored.
     pub uri: String,
@@ -1129,6 +1139,11 @@ pub enum Event {
     Lyrics {
         uri: String,
         result: Result<Option<crate::lyrics::Lyrics>, String>,
+    },
+    /// The lyrics' lines in the reader's language, one per line sent.
+    LyricsTranslation {
+        uri: String,
+        result: Result<Vec<String>, String>,
     },
     /// The account's playlist tree, folders and all, and which of its
     /// playlists take songs from this account.
@@ -2852,6 +2867,7 @@ impl Worker {
                     });
                 }
                 Command::Lyrics(request) => self.fetch_lyrics(*request),
+                Command::TranslateLyrics(request) => self.translate_lyrics(*request),
                 Command::Rootlist => self.fetch_rootlist(),
                 Command::RootlistFinished { generation, result } => {
                     self.on_rootlist_finished(generation, result);
@@ -4952,6 +4968,25 @@ impl Worker {
             result,
         });
         self.start_album_type_lookup();
+    }
+
+    fn translate_lyrics(&self, request: TranslateRequest) {
+        let http = self.http.client();
+        let events = self.events.clone();
+        let waker = self.waker.clone();
+        tokio::spawn(async move {
+            let result = match http {
+                Ok(http) => crate::lyrics::translate(&http, &request.lines, &request.target)
+                    .await
+                    .map_err(|error| format!("{error:#}")),
+                Err(error) => Err(error),
+            };
+            let _ = events.send(Event::LyricsTranslation {
+                uri: request.uri,
+                result,
+            });
+            waker.wake();
+        });
     }
 
     fn fetch_lyrics(&self, request: LyricsRequest) {
