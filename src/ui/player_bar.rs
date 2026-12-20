@@ -19,6 +19,10 @@ const TINT_FADE_SECONDS: f32 = 0.45;
 const TINT_SESSION_ID: &str = "player-bar-tint-session";
 /// The playlist checklist a liked song's heart opens.
 const LIKED_POPUP_ID: &str = "player-bar-liked-playlists";
+/// The playlist list the add-to-playlist button beside the heart opens.
+const ADD_POPUP_ID: &str = "player-bar-add-to-playlist";
+/// How far the add-to-playlist button sits from the heart's centre.
+const ADD_BUTTON_OFFSET: f32 = 30.0;
 /// How strongly the visualizer shows through behind the controls: the
 /// spectrum's bars fade from their foot to their top, with a glow around
 /// them, a brighter cap above, and a pulse along the foot with the bass.
@@ -510,7 +514,11 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
             app.actions.push(Action::SettingsChanged);
         }
     }
-    let heart_width = if now.is_episode { 0.0 } else { 42.0 };
+    let heart_width = if now.is_episode {
+        0.0
+    } else {
+        42.0 + ADD_BUTTON_OFFSET
+    };
     let text_left = cover_rect.right() + 12.0;
     let text_width = (region.right() - text_left - heart_width).max(40.0);
     let displayed_text_width: f32 = {
@@ -622,7 +630,8 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
         };
         // Sit the heart just past the actual text, not at the region's far
         // edge, so it stays visually attached to the title.
-        let heart_x = (text_left + displayed_text_width + 21.0).min(region.right() - 21.0);
+        let heart_x = (text_left + displayed_text_width + 21.0)
+            .min(region.right() - 21.0 - ADD_BUTTON_OFFSET);
         let heart_rect = Rect::from_center_size(pos2(heart_x, cy), Vec2::splat(30.0));
         let mut heart_ui = ui.new_child(
             UiBuilder::new()
@@ -702,6 +711,56 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
                 if shown.is_none() {
                     forget(ui);
                 }
+            }
+        }
+
+        // Beside the heart: add the song to any of the user's playlists,
+        // liked or not. Choosing one adds it at once and closes the list.
+        if let Some(item) = song.as_ref() {
+            let add_rect =
+                Rect::from_center_size(pos2(heart_x + ADD_BUTTON_OFFSET, cy), Vec2::splat(30.0));
+            let mut add_ui = ui.new_child(
+                UiBuilder::new()
+                    .max_rect(add_rect)
+                    .layout(Layout::centered_and_justified(egui::Direction::LeftToRight)),
+            );
+            let add = theme::icon_button(
+                &mut add_ui,
+                Icon::ListPlus,
+                17.0,
+                palette.secondary,
+                palette.text,
+                &gettext(app.locale, "Add to playlist"),
+            );
+            let add_id = egui::Id::unique(ADD_POPUP_ID);
+            let add_query_id = add_id.with("query");
+            let shown = fastframe_ui::Menu::new()
+                .id(add_id)
+                .close_on_click_outside(true)
+                .show(&add, |menu| {
+                    let ui = menu.ui();
+                    let stored = ui.data(|data| data.get_temp::<String>(add_query_id));
+                    let fresh = stored.is_none();
+                    let mut query = stored.unwrap_or_default();
+                    let before = app.actions.len();
+                    let field = super::widgets::playlist_picker(
+                        ui,
+                        app,
+                        std::slice::from_ref(item),
+                        &mut query,
+                        None,
+                    );
+                    if fresh {
+                        field.request_focus();
+                    }
+                    ui.data_mut(|data| data.insert_temp(add_query_id, query));
+                    // Adding to a playlist or starting a new one closes it.
+                    if app.actions.len() > before {
+                        menu.close();
+                    }
+                });
+            if shown.is_none() {
+                ui.data_mut(|data| data.remove::<String>(add_query_id));
             }
         }
     }
