@@ -2509,7 +2509,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let source_code = gettext(locale, "Source code");
     let about_rows = [
         RowText::new(
-            format!("Spotifast {}", env!("CARGO_PKG_VERSION")),
+            format!("Spotifast+ {}", env!("CARGO_PKG_VERSION")),
             built_with.clone(),
         ),
         RowText::new(
@@ -2526,7 +2526,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 ui.vertical(|ui| {
                     theme::text(
                         ui,
-                        format!("Spotifast {}", env!("CARGO_PKG_VERSION")),
+                        format!("Spotifast+ {}", env!("CARGO_PKG_VERSION")),
                         theme::semibold(15.0),
                         palette.text,
                     );
@@ -2587,6 +2587,19 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 app.actions
                     .push(Action::OpenUrl(widgets::AUTHOR_URL.to_owned()));
             }
+            // This fork's own line, under the original author's credit. Names
+            // stay untranslated.
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                theme::text(
+                    ui,
+                    "Spotifast+ by ",
+                    theme::regular(13.0),
+                    palette.secondary,
+                );
+                theme::text(ui, "Himari Sakamoto", theme::medium(13.0), palette.text);
+            });
         });
     }
 
