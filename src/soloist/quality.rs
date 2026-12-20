@@ -2,6 +2,11 @@ use std::path::Path;
 
 pub const LEVELS: [u8; 4] = [2, 3, 4, 5];
 
+/// Soloist 2 sets this once it has moved the quality into its own playback
+/// settings, and from then on ignores the two bitrate keys below (#1630).
+/// Without it Soloist copies them again at its next start.
+const MIGRATED_MARKER: &str = "audio.non_metered_quality_migrated_to_playback_settings";
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Prefs {
     pub quality: Option<u8>,
@@ -63,11 +68,14 @@ pub fn apply(data: &Path, prefs: &Prefs) {
 
 fn with_prefs(text: &str, prefs: &Prefs) -> String {
     let entries = prefs.entries();
+    // A chosen quality takes the marker away, so Soloist reads it again.
+    let reset_marker = prefs.quality.is_some_and(|level| LEVELS.contains(&level));
     let owned = |line: &str| {
-        entries.iter().any(|(key, _)| {
+        let is = |key: &str| {
             line.strip_prefix(key)
                 .is_some_and(|rest| rest.starts_with('='))
-        })
+        };
+        entries.iter().any(|(key, _)| is(key)) || (reset_marker && is(MIGRATED_MARKER))
     };
     let mut kept: String = text
         .lines()
@@ -216,6 +224,22 @@ fn number(text: &str) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_chosen_quality_clears_the_migrated_marker() {
+        let text = "audio.non_metered_quality_migrated_to_playback_settings=true\n\
+                    audio.play_bitrate_enumeration=3\nother=1\n";
+        let chosen = Prefs {
+            quality: Some(5),
+            normalize: true,
+        };
+        let updated = with_prefs(text, &chosen);
+        assert!(!updated.contains("migrated_to_playback_settings"));
+        assert!(updated.contains("audio.play_bitrate_enumeration=5\n"));
+        assert!(updated.contains("other=1\n"));
+        let default = with_prefs(text, &Prefs::default());
+        assert!(default.contains("migrated_to_playback_settings=true"));
+    }
 
     #[test]
     fn verbose_output_names_each_opened_file() {
