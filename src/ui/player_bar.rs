@@ -1194,31 +1194,41 @@ fn stream_badge(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, tran
         .close_on_click_outside(true)
         .show(&response, |menu| {
             menu.header(stream.label(), None);
-            menu.custom(|ui| {
-                ui.set_width(ui.available_width());
-                ui.spacing_mut().item_spacing.y = 3.0;
+            // Each detail is its own row, the name at the start and the
+            // value at the end. `custom` is a single row, so they are drawn
+            // straight into the menu's Ui.
+            let ui = menu.ui();
+            ui.scope(|ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
                 for (name, value) in &rows {
-                    ui.horizontal(|ui| {
-                        ui.set_width(ui.available_width());
-                        ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(name)
-                                    .font(theme::regular(12.5))
-                                    .color(palette.secondary),
-                            )
-                            .selectable(false),
-                        );
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let width = ui.available_width();
+                    ui.allocate_ui_with_layout(
+                        vec2(width, 20.0),
+                        Layout::left_to_right(Align::Center),
+                        |ui| {
+                            ui.add_space(10.0);
                             ui.add(
                                 egui::Label::new(
-                                    egui::RichText::new(value)
-                                        .font(theme::medium(12.5))
-                                        .color(palette.text),
+                                    egui::RichText::new(name)
+                                        .font(theme::regular(12.5))
+                                        .color(palette.secondary),
                                 )
                                 .selectable(false),
                             );
-                        });
-                    });
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                ui.add_space(10.0);
+                                ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new(value)
+                                            .font(theme::medium(12.5))
+                                            .color(palette.text),
+                                    )
+                                    .truncate()
+                                    .selectable(false),
+                                );
+                            });
+                        },
+                    );
                 }
             });
             menu.separator();
