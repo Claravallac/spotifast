@@ -2,7 +2,10 @@ name: build-splash
 
 # Build of this fork's splash-preta branch: it runs on every push to it (or
 # by hand from the Actions tab once the file is on the default branch).
-# Download the binaries from the run's Artifacts. Nothing is signed or published.
+# Download the binaries from the run's Artifacts. Each push also publishes the
+# Windows build as a pre-release of this repository, with the commits since the
+# last one as its changelog; only the newest ten releases are kept. Nothing is
+# signed, and the app's updater does not read these releases.
 on:
   push:
     branches: [splash-preta]
@@ -10,6 +13,9 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+
+permissions:
+  contents: write
 
 # A newer push replaces a build still running for the same branch.
 concurrency:
@@ -35,6 +41,8 @@ jobs:
             binary: spotifast
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -66,3 +74,44 @@ jobs:
           name: spotifast-${{ matrix.target }}
           path: target/${{ matrix.target }}/release/${{ matrix.binary }}
           if-no-files-found: error
+      - name: Publish the Windows build as a release
+        if: runner.os == 'Windows' && github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: build-${{ github.run_number }}
+        run: |
+          prev=$(gh release list --limit 1 --json tagName --jq '.[0].tagName // empty')
+          if [ -n "$prev" ] && git rev-parse -q --verify "refs/tags/$prev" >/dev/null; then
+            range="$prev..HEAD"
+          else
+            prev=""
+            range="-n 15"
+          fi
+          PREV="$prev" RANGE="$range" python - <<'PY' > notes.md
+          import os, subprocess
+          prev, rng = os.environ["PREV"], os.environ["RANGE"].split()
+          log = subprocess.run(
+              ["git", "log", "--no-merges", "--reverse",
+               "--format=%s%x1f%b%x1e", *rng],
+              capture_output=True, text=True, check=True).stdout
+          print("## What changed" + (f" since {prev}" if prev else ""))
+          print()
+          for entry in filter(str.strip, log.split("\x1e")):
+              subject, _, body = entry.strip().partition("\x1f")
+              print(f"- **{subject.strip()}**")
+              for line in body.splitlines():
+                  if line.startswith(("Co-Authored-By:", "Claude-Session:")):
+                      continue
+                  if line.strip():
+                      print(f"  {line.strip()}")
+          PY
+          cp "target/${{ matrix.target }}/release/${{ matrix.binary }}" spotifast.exe
+          gh release create "$TAG" spotifast.exe \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Spotifast+ build ${{ github.run_number }}" \
+            --notes-file notes.md
+          # Keep the newest ten.
+          gh release list --limit 100 --json tagName --jq '.[10:][].tagName' |
+            while read -r old; do gh release delete "$old" --cleanup-tag --yes; done
