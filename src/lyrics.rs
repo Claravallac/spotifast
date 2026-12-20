@@ -729,8 +729,11 @@ fn leading_stamp(text: &str) -> Option<(u32, usize)> {
 
 const TRANSLATE_API: &str = "https://translate.googleapis.com/translate_a/single";
 /// A request carries this many lines at most, and about this many bytes.
-const TRANSLATE_LINES: usize = 60;
-const TRANSLATE_BYTES: usize = 1500;
+const TRANSLATE_LINES: usize = 200;
+const TRANSLATE_BYTES: usize = 4000;
+/// How many times a busy translator is asked again, and the first wait.
+const TRANSLATE_RETRIES: usize = 2;
+const TRANSLATE_FIRST_WAIT: Duration = Duration::from_secs(3);
 
 /// The language code the translator knows for one of the app's locale tags.
 pub fn translation_target(tag: &str) -> &str {
@@ -742,8 +745,9 @@ pub fn translation_target(tag: &str) -> &str {
 }
 
 /// Translates each of `lines` into `target`, keeping their order: the answer
-/// has exactly one entry per line, empty where the line is. Uses the public
-/// endpoint behind the Google Translate web page, which needs no account.
+/// has exactly one entry per line, empty where the translator gave none.
+/// Uses the public endpoint behind the Google Translate web page, which
+/// needs no account. A song is a request or two, never one per line.
 pub async fn translate(
     http: &reqwest::Client,
     lines: &[String],
@@ -777,56 +781,92 @@ async fn translate_chunk(
         .map(|line| line.replace('\n', " "))
         .collect::<Vec<_>>()
         .join("\n");
-    let joined = translate_text(http, &text, target).await?;
-    let parts: Vec<&str> = joined.split('\n').collect();
-    if parts.len() == chunk.len() {
-        return Ok(parts
-            .into_iter()
-            .map(|part| part.trim().to_owned())
-            .collect());
-    }
-    // The translator merged or split lines, so the answer no longer lines up
-    // with the song: ask for each line by itself.
-    let mut each = Vec::with_capacity(chunk.len());
-    for line in chunk {
-        if line.trim().is_empty() {
-            each.push(String::new());
-        } else {
-            each.push(translate_text(http, line, target).await?.trim().to_owned());
-        }
-    }
-    Ok(each)
-}
-
-async fn translate_text(http: &reqwest::Client, text: &str, target: &str) -> Result<String> {
-    let json: serde_json::Value = tokio::time::timeout(
-        Duration::from_secs(15),
-        http.get(TRANSLATE_API)
-            .query(&[
-                ("client", "gtx"),
-                ("sl", "auto"),
-                ("tl", target),
-                ("dt", "t"),
-                ("q", text),
-            ])
-            .send(),
-    )
-    .await
-    .context("the translator did not respond in time")?
-    .context("could not reach the translator")?
-    .error_for_status()
-    .context("the translator refused the request")?
-    .json()
-    .await
-    .context("the translator's answer was not understood")?;
+    let json = translate_request(http, &text, target).await?;
     let segments = json
         .get(0)
         .and_then(|value| value.as_array())
         .context("the translator sent no translation")?;
-    Ok(segments
-        .iter()
-        .filter_map(|segment| segment.get(0).and_then(|part| part.as_str()))
-        .collect())
+    Ok(align(
+        segments.iter().filter_map(|segment| {
+            Some((
+                segment.get(0)?.as_str()?.to_owned(),
+                segment.get(1)?.as_str()?.to_owned(),
+            ))
+        }),
+        chunk.len(),
+    ))
+}
+
+/// Puts the translator's (translation, original) pieces back under the lines
+/// they came from. A piece covers as many lines as its original does; when
+/// the translator joined several lines into one sentence, the whole
+/// translation goes under the first of them.
+fn align(pieces: impl Iterator<Item = (String, String)>, lines: usize) -> Vec<String> {
+    let mut out = vec![String::new(); lines];
+    let mut at = 0;
+    for (translated, original) in pieces {
+        if at >= lines {
+            break;
+        }
+        let covered = original.split_inclusive('\n').count().max(1);
+        let parts: Vec<&str> = translated.trim_end_matches('\n').split('\n').collect();
+        if parts.len() == covered {
+            for (offset, part) in parts.into_iter().enumerate() {
+                if let Some(slot) = out.get_mut(at + offset) {
+                    *slot = part.trim().to_owned();
+                }
+            }
+        } else {
+            out[at] = translated.trim().replace('\n', " ");
+        }
+        at += covered;
+    }
+    out
+}
+
+/// One request, asked again after a wait when the translator says it is busy.
+async fn translate_request(
+    http: &reqwest::Client,
+    text: &str,
+    target: &str,
+) -> Result<serde_json::Value> {
+    let mut wait = TRANSLATE_FIRST_WAIT;
+    for attempt in 0..=TRANSLATE_RETRIES {
+        let response = tokio::time::timeout(
+            Duration::from_secs(20),
+            http.post(TRANSLATE_API)
+                .query(&[
+                    ("client", "gtx"),
+                    ("sl", "auto"),
+                    ("tl", target),
+                    ("dt", "t"),
+                ])
+                .form(&[("q", text)])
+                .send(),
+        )
+        .await
+        .context("the translator did not respond in time")?
+        .map_err(reqwest::Error::without_url)
+        .context("could not reach the translator")?;
+        let status = response.status();
+        if status == reqwest::StatusCode::TOO_MANY_REQUESTS && attempt < TRANSLATE_RETRIES {
+            tokio::time::sleep(wait).await;
+            wait *= 2;
+            continue;
+        }
+        if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+            anyhow::bail!("the translator is busy right now (HTTP 429); try again in a minute");
+        }
+        if !status.is_success() {
+            anyhow::bail!("the translator refused the request (HTTP {status})");
+        }
+        return response
+            .json()
+            .await
+            .map_err(reqwest::Error::without_url)
+            .context("the translator's answer was not understood");
+    }
+    unreachable!("the last attempt returns or fails")
 }
 
 // ---- cache ------------------------------------------------------------------
@@ -1192,5 +1232,32 @@ mod tests {
         assert_eq!(plain.lines.len(), 1);
         let nothing = Record::default();
         assert!(nothing.lyrics().is_none());
+    }
+}
+
+#[cfg(test)]
+mod translation_tests {
+    use super::align;
+
+    fn pieces(list: &[(&str, &str)]) -> impl Iterator<Item = (String, String)> {
+        list.iter()
+            .map(|(translated, original)| ((*translated).to_owned(), (*original).to_owned()))
+            .collect::<Vec<_>>()
+            .into_iter()
+    }
+
+    #[test]
+    fn each_piece_goes_under_its_own_line() {
+        let out = align(
+            pieces(&[("um\n", "one\n"), ("dois\n", "two\n"), ("três", "three")]),
+            3,
+        );
+        assert_eq!(out, ["um", "dois", "três"]);
+    }
+
+    #[test]
+    fn a_piece_that_joined_lines_sits_under_the_first_of_them() {
+        let out = align(pieces(&[("um dois\n", "one\ntwo\n"), ("três", "three")]), 3);
+        assert_eq!(out, ["um dois", "", "três"]);
     }
 }
