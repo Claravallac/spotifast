@@ -62,9 +62,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libpipewire-0.3-dev libxkbcommon-dev \
             libwayland-dev libgl1-mesa-dev cmake libclang-dev ninja-build
-      - name: GLEW for libprojectM
-        if: runner.os == 'Windows'
-        run: vcpkg install glew:${{ matrix.vcpkg-triplet }}
       - name: MSVC environment
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1

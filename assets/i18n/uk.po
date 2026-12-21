@@ -4449,3 +4449,11 @@ msgstr "Couldn't check for Spotifast+ builds: {error}"
 #: src/ui/lyrics.rs
 msgid "Copy selection"
 msgstr "Copy selection"
+
+#: src/ui/lyrics.rs
+msgid "Change the visualization (V)"
+msgstr "Change the visualization (V)"
+
+#: src/ui/lyrics.rs
+msgid "Full screen lyrics: change the visualization"
+msgstr "Full screen lyrics: change the visualization"

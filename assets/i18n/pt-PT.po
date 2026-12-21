@@ -4425,3 +4425,11 @@ msgstr "Não foi possível procurar builds do Spotifast+: {error}"
 #: src/ui/lyrics.rs
 msgid "Copy selection"
 msgstr "Copiar seleção"
+
+#: src/ui/lyrics.rs
+msgid "Change the visualization (V)"
+msgstr "Mudar a visualização (V)"
+
+#: src/ui/lyrics.rs
+msgid "Full screen lyrics: change the visualization"
+msgstr "Letra em tela cheia: mudar a visualização"

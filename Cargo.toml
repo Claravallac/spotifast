@@ -297,7 +297,10 @@ tokio = { version = "1", features = ["test-util"] }
 winresource = "0.1"
 
 [features]
-default = ["milkdrop", "soloist-native-audio"]
+# MilkDrop is off in this fork: Spotifast+ draws its own Media Player style
+# visualisations (src/wmpvis.rs), and leaving libprojectM out of the build
+# makes it far quicker. `--features milkdrop` brings it back.
+default = ["soloist-native-audio"]
 # Process-only Soloist audio: Mac EQ and visualizers, Windows visualizers.
 soloist-native-audio = ["dep:cc"]
 # Keep the existing maintainer preview command working.

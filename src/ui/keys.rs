@@ -158,6 +158,10 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
                     Action::SetLyricsFullscreen(app.lyrics_fullscreen.is_none())
                 },
             );
+            #[cfg(not(feature = "milkdrop"))]
+            if app.lyrics_fullscreen.is_some() {
+                key(Modifiers::NONE, Key::V, Action::CycleLyricsVisual);
+            }
             #[cfg(feature = "milkdrop")]
             if app.lyrics_fullscreen.is_some() {
                 key(Modifiers::NONE, Key::V, Action::ToggleLyricsMilkdrop);
@@ -304,6 +308,11 @@ pub fn shortcuts(locale: Locale) -> Vec<(Cow<'static, str>, Cow<'static, str>)> 
         (keys("Q"), gettext(locale, "Show the queue")),
         (keys("L"), gettext(locale, "Show the lyrics")),
         (keys("F"), gettext(locale, "Full screen lyrics")),
+        #[cfg(not(feature = "milkdrop"))]
+        (
+            keys("V"),
+            gettext(locale, "Full screen lyrics: change the visualization"),
+        ),
         #[cfg(feature = "milkdrop")]
         (
             keys("V"),

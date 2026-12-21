@@ -1524,6 +1524,9 @@ pub enum Action {
     LeaveImmersive,
     /// Puts MilkDrop behind full screen lyrics, or the cover's art back.
     ToggleLyricsMilkdrop,
+    /// The next Media Player style visualisation behind full screen lyrics,
+    /// and none after the last.
+    CycleLyricsVisual,
     /// Shows or hides each lyric line's translation.
     ToggleLyricsTranslation,
     /// Asks again for a translation that failed.

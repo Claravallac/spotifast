@@ -4201,3 +4201,11 @@ msgstr ""
 #: src/ui/lyrics.rs
 msgid "Copy selection"
 msgstr ""
+
+#: src/ui/lyrics.rs
+msgid "Change the visualization (V)"
+msgstr ""
+
+#: src/ui/lyrics.rs
+msgid "Full screen lyrics: change the visualization"
+msgstr ""

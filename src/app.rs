@@ -1044,6 +1044,8 @@ pub struct App {
     pub winamp: crate::winamp::WinampState,
     /// The spectrum behind the player bar, when that is chosen.
     pub player_bar_analyser: crate::vis::WideAnalyser,
+    /// The spectrum behind the Media Player style visualisations.
+    pub wmp_analyser: crate::vis::WideAnalyser,
     /// The window's pixels per point when it last drew, so artwork chosen
     /// away from the drawing code fits the display it lands on.
     pub pixels_per_point: f32,
@@ -1686,6 +1688,7 @@ impl App {
             held_update: None,
             winamp: crate::winamp::WinampState::new(session.winamp_pos, tap, eq),
             player_bar_analyser: crate::vis::WideAnalyser::default(),
+            wmp_analyser: crate::vis::WideAnalyser::default(),
             pixels_per_point: 1.0,
         };
         app.local.volume = app.settings.volume;
@@ -15030,6 +15033,15 @@ impl App {
             Action::RetryLyricsTranslation => {
                 self.lyrics_translation_uri = None;
                 self.lyrics_translation = Loadable::NotLoaded;
+            }
+            Action::CycleLyricsVisual => {
+                self.settings.lyrics_visual =
+                    crate::wmpvis::Style::next(self.settings.lyrics_visual);
+                self.mark_settings_dirty();
+                self.toast(match self.settings.lyrics_visual {
+                    Some(style) => style.name().into(),
+                    None => gettext(self.locale, "Off").into_owned(),
+                });
             }
             Action::ToggleLyricsMilkdrop => {
                 // Off is a choice of its own, and there is nothing left to be
