@@ -215,17 +215,22 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                 Dialog::Shortcuts => {
                     theme::text(ui, gettext(locale, "Keyboard shortcuts"), theme::bold(20.0), palette.text);
                     ui.add_space(12.0);
-                    // `theme::text` truncates, which in a grid makes each cell
-                    // claim almost no width and turns "Ctrl+Shift+A" into
-                    // "Ctrl…". A shortcut is unusable when abbreviated, so
-                    // these cells are sized to their content.
-                    let cell = |ui: &mut egui::Ui, text: &str, font: egui::FontId, color| {
-                        ui.add(
-                            egui::Label::new(egui::RichText::new(text).font(font).color(color))
-                                .extend()
-                                .selectable(false),
-                        );
-                    };
+                    // A shortcut is unusable when abbreviated, so the keys
+                    // are sized to their content (`theme::text` would cut
+                    // them short). The description takes the rest of the
+                    // row and wraps there, so it never runs past the dialog.
+                    let rows = super::keys::shortcuts(locale);
+                    let key_font = theme::semibold(13.0);
+                    let key_width = rows
+                        .iter()
+                        .map(|(keys, _)| {
+                            ui.painter()
+                                .layout_no_wrap(keys.to_string(), key_font.clone(), palette.text)
+                                .size()
+                                .x
+                        })
+                        .fold(0.0_f32, f32::max)
+                        .ceil();
                     // The list scrolls in the room the dialog's body has
                     // left, above the footer that holds Done.
                     let room = ui.clip_rect().bottom() - ui.cursor().top() - 1.0;
@@ -234,25 +239,41 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                         // egui's own salt for a scroll area that names none.
                         "scroll_area",
                         egui::ScrollArea::vertical()
-                        .max_height(room.max(120.0))
-                        .auto_shrink([false, true]),
+                            .max_height(room.max(120.0))
+                            .auto_shrink([false, true]),
                         egui::Vec2b::new(false, true),
                         |ui| {
-                            egui::Grid::new("shortcuts")
-                                .num_columns(2)
-                                .spacing([24.0, 8.0])
-                                .show(ui, |ui| {
-                                    for (keys, description) in super::keys::shortcuts(locale) {
-                                        cell(ui, &keys, theme::semibold(13.0), palette.text);
-                                        cell(
-                                            ui,
-                                            &description,
-                                            theme::regular(13.5),
-                                            palette.secondary,
-                                        );
-                                        ui.end_row();
-                                    }
+                            for (keys, description) in rows {
+                                ui.horizontal_top(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 24.0;
+                                    ui.allocate_ui_with_layout(
+                                        egui::vec2(key_width, 0.0),
+                                        Layout::left_to_right(Align::TOP),
+                                        |ui| {
+                                            ui.set_width(key_width);
+                                            ui.add(
+                                                egui::Label::new(
+                                                    egui::RichText::new(keys.as_ref())
+                                                        .font(key_font.clone())
+                                                        .color(palette.text),
+                                                )
+                                                .extend()
+                                                .selectable(false),
+                                            );
+                                        },
+                                    );
+                                    ui.add(
+                                        egui::Label::new(
+                                            egui::RichText::new(description.as_ref())
+                                                .font(theme::regular(13.5))
+                                                .color(palette.secondary),
+                                        )
+                                        .wrap()
+                                        .selectable(false),
+                                    );
                                 });
+                                ui.add_space(8.0);
+                            }
                         },
                     );
                 }
