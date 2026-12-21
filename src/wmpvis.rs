@@ -2,7 +2,7 @@
 //! shapes from the same spectrum and waveform the other visualisers use.
 //!
 //! They take MilkDrop's place behind full screen lyrics. They are made in
-//! the spirit of the player's families (Bars and Waves, Ambience, Battery),
+//! the spirit of the player's families (Bars and Waves, Ambience, Battery, Tunnel),
 //! not copies of its effects, which were written for DirectX.
 
 use std::f32::consts::TAU;
@@ -23,6 +23,8 @@ pub enum Style {
     Ambience,
     /// Spokes round a ring, turning slowly.
     Battery,
+    /// Rings rushing out of the distance, bent by the spectrum.
+    Tunnel,
 }
 
 impl Style {
@@ -34,7 +36,8 @@ impl Style {
             Some(Style::Bars) => Some(Style::Scope),
             Some(Style::Scope) => Some(Style::Ambience),
             Some(Style::Ambience) => Some(Style::Battery),
-            Some(Style::Battery) => None,
+            Some(Style::Battery) => Some(Style::Tunnel),
+            Some(Style::Tunnel) => None,
         }
     }
 
@@ -57,6 +60,7 @@ impl Style {
             Style::Scope => "Scope",
             Style::Ambience => "Ambience",
             Style::Battery => "Battery",
+            Style::Tunnel => "Tunnel",
         }
     }
 }
@@ -94,6 +98,7 @@ pub fn paint(painter: &Painter, rect: Rect, style: Style, frame: &Frame<'_>) {
         Style::Scope => scope(painter, rect, frame),
         Style::Ambience => ambience(painter, rect, frame),
         Style::Battery => battery(painter, rect, frame),
+        Style::Tunnel => tunnel(painter, rect, frame),
     }
 }
 
@@ -272,6 +277,61 @@ fn battery(painter: &Painter, rect: Rect, frame: &Frame<'_>) {
     );
 }
 
+/// Rings that rush towards the viewer out of a vanishing point that sways a
+/// little, each bent by the spectrum and twisting as it comes, with a glow
+/// in the middle that swells with the bass.
+fn tunnel(painter: &Painter, rect: Rect, frame: &Frame<'_>) {
+    const RINGS: usize = 24;
+    const POINTS: usize = 80;
+    let size = rect.width().min(rect.height());
+    let far = rect.size().length() * 0.62;
+    let bass = frame.energy(0.0, 0.12).powf(0.7);
+    let bands = frame.bands.len().max(1);
+    let sway = vec2((frame.time * 0.7).sin(), (frame.time * 0.9).cos()) * (size * 0.05);
+    let centre = rect.center();
+    // Nearest last, so the near rings lie over the far ones.
+    let mut rings: Vec<f32> = (0..RINGS)
+        .map(|ring| (ring as f32 / RINGS as f32 + frame.time * 0.2).fract())
+        .collect();
+    rings.sort_by(|a, b| a.total_cmp(b));
+    for depth in rings {
+        let radius = far * depth.powf(2.2) + 2.0;
+        let twist = frame.time * 0.3 + (1.0 - depth) * 1.6;
+        let here = centre + sway * (1.0 - depth);
+        let points: Vec<Pos2> = (0..=POINTS)
+            .map(|point| {
+                let at = point as f32 / POINTS as f32;
+                // The spectrum mirrored round the ring, so both halves match.
+                let mirrored = if at < 0.5 { at * 2.0 } else { (1.0 - at) * 2.0 };
+                let band = ((mirrored * (bands - 1) as f32) as usize).min(bands - 1);
+                let level = frame.bands.get(band).copied().unwrap_or(0.0).powf(0.8);
+                let angle = at * TAU + twist;
+                let bent = radius * (1.0 + 0.22 * level * (0.4 + depth));
+                here + vec2(angle.cos(), angle.sin()) * bent
+            })
+            .collect();
+        let alpha = (depth * 3.0).min(1.0) * (1.0 - 0.8 * depth.powi(6));
+        let turn = 0.55 + 0.3 * depth + frame.time * 0.03;
+        let width = 1.0 + 3.0 * depth + 2.0 * bass * depth;
+        painter.add(Shape::line(
+            points.clone(),
+            Stroke::new(width * 3.0, hue(turn, 1.0, alpha * 0.10)),
+        ));
+        painter.add(Shape::line(
+            points,
+            Stroke::new(width, hue(turn, 1.0, alpha * 0.9)),
+        ));
+    }
+    for glow in 0..4 {
+        let t = glow as f32 / 4.0;
+        painter.circle_filled(
+            centre + sway,
+            size * (0.03 + 0.05 * t) * (1.0 + 1.6 * bass),
+            hue(0.6 + 0.2 * t, 1.0, 0.10 + 0.12 * bass),
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -280,7 +340,7 @@ mod tests {
     fn the_styles_come_round_through_none() {
         let mut seen = Vec::new();
         let mut current = None;
-        for _ in 0..5 {
+        for _ in 0..6 {
             current = Style::next(current);
             seen.push(current);
         }
@@ -291,6 +351,7 @@ mod tests {
                 Some(Style::Scope),
                 Some(Style::Ambience),
                 Some(Style::Battery),
+                Some(Style::Tunnel),
                 None
             ]
         );
@@ -302,7 +363,13 @@ mod tests {
         let silent = vec![0.0; 75];
         let loud: Vec<f32> = (0..75).map(|band| 1.0 - band as f32 / 90.0).collect();
         let wave: Vec<f32> = (0..576).map(|at| (at as f32 * 0.2).sin()).collect();
-        for style in [Style::Bars, Style::Scope, Style::Ambience, Style::Battery] {
+        for style in [
+            Style::Bars,
+            Style::Scope,
+            Style::Ambience,
+            Style::Battery,
+            Style::Tunnel,
+        ] {
             for bands in [&silent, &loud] {
                 let frame = Frame {
                     bands,
