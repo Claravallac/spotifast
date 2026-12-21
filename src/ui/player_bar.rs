@@ -784,6 +784,88 @@ fn transport_id(ui: &mut egui::Ui, name: &'static str) -> egui::Id {
     ui.scope_id().with(("transport", name))
 }
 
+/// The width of the A-B repeat button's cell.
+const AB_WIDTH: f32 = 30.0;
+
+/// The A-B repeat button: "A-B" when off, "A-" once the start is marked and
+/// "A-B" lit while the stretch loops.
+fn ab_button(app: &mut App, ui: &mut egui::Ui, now: &NowPlaying, cell: Rect, hidden: bool) {
+    let palette = app.palette;
+    let state = crate::ab_loop::state(ui.ctx(), &now.uri);
+    let response = ui.interact(cell, ui.scope_id().with("ab-repeat"), Sense::click());
+    let label = match (state.a, state.b) {
+        (None, _) => gettext(app.locale, "A-B repeat: set the start"),
+        (Some(_), None) => gettext(app.locale, "A-B repeat: set the end"),
+        (Some(_), Some(_)) => gettext(app.locale, "A-B repeat: turn off"),
+    };
+    if !hidden {
+        let color = if state.a.is_some() {
+            palette.accent
+        } else if response.hovered() {
+            palette.text
+        } else {
+            palette.secondary
+        };
+        let text = if state.a.is_some() && state.b.is_none() {
+            "A-"
+        } else {
+            "A-B"
+        };
+        ui.painter().text(
+            cell.center(),
+            egui::Align2::CENTER_CENTER,
+            text,
+            theme::bold(12.0),
+            color,
+        );
+    }
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(
+            egui::Role::CheckBox,
+            ui.is_enabled(),
+            state.b.is_some(),
+            label.to_string(),
+        )
+    });
+    if response.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    if response.on_hover_text(label.as_ref()).clicked() {
+        crate::ab_loop::press(ui.ctx(), now);
+    }
+}
+
+/// The marks of the A-B repeat on the seek bar: a tick at each end and a
+/// band between them.
+fn paint_ab_marks(
+    ui: &egui::Ui,
+    palette: &crate::theme::Palette,
+    now: &NowPlaying,
+    bar: Rect,
+    duration: u32,
+) {
+    let state = crate::ab_loop::state(ui.ctx(), &now.uri);
+    if duration == 0 || state.a.is_none() {
+        return;
+    }
+    let at = |ms: u32| bar.left() + bar.width() * (ms as f32 / duration as f32).clamp(0.0, 1.0);
+    let painter = ui.painter();
+    let mid = bar.center().y;
+    if let (Some(a), Some(b)) = (state.a, state.b) {
+        painter.rect_filled(
+            Rect::from_min_max(pos2(at(a), mid - 2.0), pos2(at(b), mid + 2.0)),
+            2.0,
+            palette.accent.gamma_multiply(0.45),
+        );
+    }
+    for ms in [state.a, state.b].into_iter().flatten() {
+        painter.line_segment(
+            [pos2(at(ms), mid - 6.0), pos2(at(ms), mid + 6.0)],
+            egui::Stroke::new(2.0, palette.accent),
+        );
+    }
+}
+
 fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region: Rect) {
     let palette = app.palette;
     // Everything here is placed with explicit rects: egui's implicit rows
@@ -866,6 +948,20 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
     }
     if shuffle_button.clicked() {
         app.actions.push(Action::CycleShuffle);
+    }
+
+    // A-B repeat has a cell of its own to the left of Shuffle, so the
+    // transport keeps its place. It waits for a bar wide enough to hold it
+    // without covering the song's name.
+    let ab_cell = Rect::from_center_size(
+        pos2(
+            region.center().x - transport_width() / 2.0 - TRANSPORT_GAP - AB_WIDTH / 2.0,
+            cy,
+        ),
+        vec2(AB_WIDTH, 36.0),
+    );
+    if let Some(now) = now.filter(|_| app.settings.ab_repeat && ab_cell.left() >= region.left()) {
+        ab_button(app, ui, now, ab_cell, hidden);
     }
 
     let id = transport_id(ui, "previous");
@@ -1027,6 +1123,9 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
             }
         }
         SliderEvent::None => {}
+    }
+    if let Some(now) = now {
+        paint_ab_marks(ui, &palette, now, slider_rect, duration);
     }
     ui.painter().text(
         pos2(slider_left + slider_width + 8.0, row_cy),
