@@ -347,6 +347,9 @@ pub struct Settings {
     /// Linux desktops usually paste the primary selection on middle click.
     /// Windows always autoscrolls and macOS never does.
     pub middle_click_autoscroll: bool,
+    /// Beta: the A-B repeat button beside Shuffle, which loops one stretch
+    /// of the song.
+    pub ab_repeat: bool,
     pub search_history: Vec<String>,
     pub show_shortcut_hints: bool,
     /// An optional personal Spotify Web API application id. The shared
@@ -550,6 +553,7 @@ impl Default for Settings {
             queue_width: 360.0,
             tracklist_compact: false,
             middle_click_autoscroll: false,
+            ab_repeat: true,
             search_history: Vec::new(),
             show_shortcut_hints: true,
             web_client_id: None,
