@@ -1471,6 +1471,8 @@ pub enum Action {
     SetWinampTaskbar(bool),
     /// Windows: draw Spotifast's own title bar instead of the standard one.
     SetCustomTitlebar(bool),
+    /// Downloads a Spotifast+ build and swaps it in.
+    InstallPlusUpdate(crate::plus::Release),
     OpenSkinsFolder,
     /// Pick the folder a playlist's local files play from.
     ChooseLocalFilesFolder,

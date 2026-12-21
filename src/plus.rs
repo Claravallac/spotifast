@@ -6,9 +6,11 @@
 //! it (a local `cargo build`) is not a numbered Spotifast+ build, so it
 //! neither looks for newer builds nor warns about the official updater.
 //!
-//! The channel only tells the person a newer build exists and where to get
-//! it. It installs nothing: the builds are not signed with a key the app
-//! trusts.
+//! The channel tells the person a newer build exists. On Windows it can also
+//! fetch the build and swap it in for the running copy, over HTTPS from this
+//! repository's own release downloads only, checked against the size and
+//! SHA-256 GitHub reports for the file. The builds are not signed with a key
+//! the app trusts, so that is the whole of the check.
 
 use anyhow::{Context, Result};
 use serde::Deserialize;
@@ -35,7 +37,21 @@ pub struct Release {
     /// The release's changelog, in the plain words of its markdown.
     pub notes: String,
     pub url: String,
+    /// The Windows program the release carries, when it carries one.
+    pub asset: Option<Asset>,
 }
+
+/// The file a release offers to install.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Asset {
+    pub url: String,
+    pub size: u64,
+    /// `sha256:<hex>`, as GitHub reports it.
+    pub digest: Option<String>,
+}
+
+/// The name the build workflow gives the Windows program.
+const ASSET_NAME: &str = "spotifast.exe";
 
 #[derive(Deserialize)]
 struct Raw {
@@ -45,6 +61,31 @@ struct Raw {
     html_url: String,
     #[serde(default)]
     draft: bool,
+    #[serde(default)]
+    assets: Vec<RawAsset>,
+}
+
+#[derive(Deserialize)]
+struct RawAsset {
+    name: String,
+    browser_download_url: String,
+    #[serde(default)]
+    size: u64,
+    #[serde(default)]
+    digest: Option<String>,
+}
+
+/// The program among a release's files, if it is served from this repository.
+fn program(assets: Vec<RawAsset>) -> Option<Asset> {
+    let prefix = format!("https://github.com/{REPO}/releases/download/");
+    assets
+        .into_iter()
+        .find(|asset| asset.name == ASSET_NAME && asset.browser_download_url.starts_with(&prefix))
+        .map(|asset| Asset {
+            url: asset.browser_download_url,
+            size: asset.size,
+            digest: asset.digest,
+        })
 }
 
 /// The newest `build-<N>` release with `N` above `current`.
@@ -61,6 +102,7 @@ fn newest(releases: Vec<Raw>, current: u32) -> Option<Release> {
                     .unwrap_or_else(|| format!("Spotifast+ build {build}")),
                 notes: plain(raw.body.as_deref().unwrap_or_default()),
                 url: raw.html_url,
+                asset: program(raw.assets),
             })
         })
         .max_by_key(|release| release.build)
@@ -100,6 +142,142 @@ pub async fn latest(http: &reqwest::Client, current: u32) -> Result<Option<Relea
     Ok(newest(releases, current))
 }
 
+/// The copy the last update replaced, which Windows would not let go of
+/// while it ran. Called at start-up.
+pub fn clean_up_after_update() {
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = std::fs::remove_file(old_path(&exe));
+        let _ = std::fs::remove_file(new_path(&exe));
+    }
+}
+
+fn old_path(exe: &std::path::Path) -> std::path::PathBuf {
+    let mut name = exe.as_os_str().to_owned();
+    name.push(".old");
+    name.into()
+}
+
+fn new_path(exe: &std::path::Path) -> std::path::PathBuf {
+    let mut name = exe.as_os_str().to_owned();
+    name.push(".new");
+    name.into()
+}
+
+/// Downloads the release's program next to the running one, puts it in
+/// place of this copy and starts it once this process has had time to quit.
+/// The caller quits after an `Ok`.
+pub async fn install(http: &reqwest::Client, release: &Release) -> Result<()> {
+    anyhow::ensure!(cfg!(windows), "installing from here is for Windows");
+    let asset = release
+        .asset
+        .as_ref()
+        .context("this release has no program to install")?;
+    let exe = std::env::current_exe().context("could not find this program")?;
+    let new = new_path(&exe);
+    if let Err(error) = download(http, asset, &new).await {
+        let _ = std::fs::remove_file(&new);
+        return Err(error);
+    }
+    if let Err(error) = swap(&exe, &new) {
+        let _ = std::fs::remove_file(&new);
+        return Err(error);
+    }
+    relaunch(&exe)
+}
+
+async fn download(http: &reqwest::Client, asset: &Asset, to: &std::path::Path) -> Result<()> {
+    use sha2::{Digest, Sha256};
+    use std::io::Write;
+    let mut response = http
+        .get(&asset.url)
+        .send()
+        .await
+        .map_err(reqwest::Error::without_url)
+        .context("could not reach GitHub")?
+        .error_for_status()
+        .map_err(reqwest::Error::without_url)
+        .context("GitHub refused the download")?;
+    let mut file =
+        std::fs::File::create(to).with_context(|| format!("could not write {}", to.display()))?;
+    let mut hash = Sha256::new();
+    let mut size = 0u64;
+    let mut first = [0u8; 2];
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(reqwest::Error::without_url)
+        .context("the download was interrupted")?
+    {
+        if size == 0 && chunk.len() >= 2 {
+            first.copy_from_slice(&chunk[..2]);
+        }
+        size += chunk.len() as u64;
+        hash.update(&chunk);
+        file.write_all(&chunk)
+            .context("could not write the download")?;
+    }
+    file.flush().context("could not write the download")?;
+    drop(file);
+    anyhow::ensure!(&first == b"MZ", "the download is not a Windows program");
+    anyhow::ensure!(
+        asset.size == 0 || size == asset.size,
+        "the download is {size} bytes, not the {} GitHub lists",
+        asset.size
+    );
+    if let Some(expected) = asset
+        .digest
+        .as_deref()
+        .and_then(|d| d.strip_prefix("sha256:"))
+    {
+        let found: String = hash
+            .finalize()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        anyhow::ensure!(
+            found.eq_ignore_ascii_case(expected),
+            "the download does not match the checksum GitHub lists"
+        );
+    }
+    Ok(())
+}
+
+/// Windows lets a running program be renamed but not replaced: the old copy
+/// moves aside, the new one takes its name, and a failure puts it back.
+fn swap(exe: &std::path::Path, new: &std::path::Path) -> Result<()> {
+    let old = old_path(exe);
+    let _ = std::fs::remove_file(&old);
+    std::fs::rename(exe, &old)
+        .context("could not move this copy aside; is its folder writable?")?;
+    if let Err(error) = std::fs::rename(new, exe) {
+        let _ = std::fs::rename(&old, exe);
+        return Err(error).context("could not put the new copy in place");
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn relaunch(exe: &std::path::Path) -> Result<()> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    // A few seconds' wait lets this process quit first, so the new one is
+    // not taken for a second copy and handed over to it.
+    std::process::Command::new("cmd")
+        .creation_flags(CREATE_NO_WINDOW)
+        .raw_arg(format!(
+            "/C ping -n 4 127.0.0.1 >nul & start \"\" \"{}\"",
+            exe.display()
+        ))
+        .spawn()
+        .context("could not start the new copy")?;
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn relaunch(_: &std::path::Path) -> Result<()> {
+    anyhow::bail!("installing from here is for Windows")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -111,6 +289,7 @@ mod tests {
             body: Some("## What changed\n\n- **One thing**\n  details".to_owned()),
             html_url: format!("https://example.test/{tag}"),
             draft,
+            assets: Vec::new(),
         }
     }
 

@@ -915,6 +915,8 @@ pub enum Command {
     CheckPlusUpdate {
         manual: bool,
     },
+    /// Downloads a Spotifast+ build and puts it in place of this copy.
+    InstallPlusUpdate(Box<crate::plus::Release>),
     /// The lines of a track's lyrics in another language.
     TranslateLyrics(Box<TranslateRequest>),
     /// The account's playlist tree, folders and all, from the session.
@@ -1149,6 +1151,8 @@ pub enum Event {
         manual: bool,
         result: Result<Option<crate::plus::Release>, String>,
     },
+    /// A Spotifast+ build was put in place, or could not be.
+    PlusInstalled(Result<(), String>),
     /// The lyrics' lines in the reader's language, one per line sent.
     LyricsTranslation {
         uri: String,
@@ -2878,6 +2882,7 @@ impl Worker {
                 Command::Lyrics(request) => self.fetch_lyrics(*request),
                 Command::TranslateLyrics(request) => self.translate_lyrics(*request),
                 Command::CheckPlusUpdate { manual } => self.check_plus_update(manual),
+                Command::InstallPlusUpdate(release) => self.install_plus_update(*release),
                 Command::Rootlist => self.fetch_rootlist(),
                 Command::RootlistFinished { generation, result } => {
                     self.on_rootlist_finished(generation, result);
@@ -4993,6 +4998,22 @@ impl Worker {
                 (Err(error), _) => Err(error),
             };
             let _ = events.send(Event::PlusUpdate { manual, result });
+            waker.wake();
+        });
+    }
+
+    fn install_plus_update(&self, release: crate::plus::Release) {
+        let http = self.http.client();
+        let events = self.events.clone();
+        let waker = self.waker.clone();
+        tokio::spawn(async move {
+            let result = match http {
+                Ok(http) => crate::plus::install(&http, &release)
+                    .await
+                    .map_err(|error| format!("{error:#}")),
+                Err(error) => Err(error),
+            };
+            let _ = events.send(Event::PlusInstalled(result));
             waker.wake();
         });
     }

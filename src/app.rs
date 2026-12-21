@@ -782,6 +782,10 @@ pub struct App {
     pub lyrics_line_shown: Option<Option<usize>>,
     /// A Spotifast+ build newer than this one, once found.
     pub plus_update: Option<crate::plus::Release>,
+    /// A Spotifast+ build is being downloaded.
+    pub plus_installing: bool,
+    /// Why the last install failed.
+    pub plus_install_error: Option<String>,
     /// This run has looked for a newer Spotifast+ build.
     plus_checked: bool,
     /// The track the translation below is for, once asked for.
@@ -1555,6 +1559,8 @@ impl App {
             lyrics_following: true,
             lyrics_line_shown: None,
             plus_update: None,
+            plus_installing: false,
+            plus_install_error: None,
             plus_checked: false,
             lyrics_translation_uri: None,
             lyrics_translation: Loadable::NotLoaded,
@@ -3288,6 +3294,16 @@ impl App {
                             Ok(found) => Loadable::Loaded(found),
                             Err(error) => self.lyrics_failed(error, Instant::now()),
                         };
+                    }
+                }
+                Event::PlusInstalled(result) => {
+                    self.plus_installing = false;
+                    match result {
+                        Ok(()) => self.actions.push(Action::Quit),
+                        Err(error) => {
+                            log::warn!("Spotifast+ install failed: {error}");
+                            self.plus_install_error = Some(error);
+                        }
                     }
                 }
                 Event::PlusUpdate { manual, result } => match result {
@@ -15114,6 +15130,14 @@ impl App {
                         gettext(self.locale, "Downloading {name} presets")
                             .replace("{name}", pack.name),
                     );
+                }
+            }
+            Action::InstallPlusUpdate(release) => {
+                if !self.plus_installing {
+                    self.plus_installing = true;
+                    self.plus_install_error = None;
+                    self.backend
+                        .send(Command::InstallPlusUpdate(Box::new(release)));
                 }
             }
             Action::Quit => {

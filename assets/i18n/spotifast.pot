@@ -4227,3 +4227,17 @@ msgstr ""
 #. Translators: {count} is how many playlists the account made.
 msgid "Playlists: {count}"
 msgstr ""
+
+msgid "Install now"
+msgstr ""
+
+msgid "Downloading the update…"
+msgstr ""
+
+#. Translators: {error} says what went wrong.
+msgid "Couldn't install the update: {error}"
+msgstr ""
+
+#. Translators: {build} and {current} are build numbers.
+msgid "Build {build} is out, and you have build {current}."
+msgstr ""

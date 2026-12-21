@@ -4437,3 +4437,17 @@ msgstr "Suas playlists"
 #. Translators: {count} is how many playlists the account made.
 msgid "Playlists: {count}"
 msgstr "Playlists: {count}"
+
+msgid "Install now"
+msgstr "Instalar agora"
+
+msgid "Downloading the update…"
+msgstr "Baixando a atualização…"
+
+#. Translators: {error} says what went wrong.
+msgid "Couldn't install the update: {error}"
+msgstr "Não foi possível instalar a atualização: {error}"
+
+#. Translators: {build} and {current} are build numbers.
+msgid "Build {build} is out, and you have build {current}."
+msgstr "A build {build} saiu, e você tem a build {current}."
