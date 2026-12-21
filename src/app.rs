@@ -14832,7 +14832,7 @@ impl App {
                 }
             }
             Action::SetCustomTitlebar(custom) => {
-                if self.settings.custom_titlebar != custom {
+                if self.settings.custom_titlebar != custom && !crate::plus::is_mod() {
                     self.settings.custom_titlebar = custom;
                     fastframe_titlebar::set_enabled(custom);
                     self.mark_settings_dirty();

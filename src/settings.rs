@@ -724,9 +724,22 @@ impl Settings {
                 settings.migrate_proxy(text);
                 settings.forget_unusable_screen_rate();
                 settings.proxy_password_legacy = !settings.proxy_password.is_empty();
+                settings.enforce_mod();
                 settings
             }
-            Err(_) => Self::default(),
+            Err(_) => {
+                let mut settings = Self::default();
+                settings.enforce_mod();
+                settings
+            }
+        }
+    }
+
+    /// What Spotifast+ does not leave to a choice: its own title bar, on
+    /// Windows and Linux, whatever an older settings file says.
+    fn enforce_mod(&mut self) {
+        if crate::plus::is_mod() && cfg!(any(windows, target_os = "linux")) {
+            self.custom_titlebar = true;
         }
     }
 

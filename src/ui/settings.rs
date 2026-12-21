@@ -1207,7 +1207,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let tracklist_compact = gettext(locale, "Compact track list");
     let middle_click = gettext(locale, "Middle-click autoscroll");
     let custom_titlebar = gettext(locale, "Custom title bar");
-    let show_custom_titlebar = cfg!(target_os = "linux") || app.windows_controls_visible();
+    // Spotifast+ always draws its own title bar, so there is nothing to choose.
+    let show_custom_titlebar =
+        !crate::plus::is_mod() && (cfg!(target_os = "linux") || app.windows_controls_visible());
     let player_bar_vis = gettext(locale, "Player bar visualizer");
     let player_bar_vis_click = gettext(locale, "Click player bar to change visualizer");
     // Follow system's own light and dark palettes. Omarchy's palette already
