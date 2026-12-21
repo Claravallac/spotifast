@@ -1,5 +1,6 @@
 //! Spotifast's internals, exposed so diagnostics and tests can reach them.
 
+pub mod ab_loop;
 pub mod account_cache;
 pub mod api;
 pub mod app;
