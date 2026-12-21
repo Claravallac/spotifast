@@ -188,8 +188,11 @@ pub async fn install(http: &reqwest::Client, release: &Release) -> Result<()> {
 async fn download(http: &reqwest::Client, asset: &Asset, to: &std::path::Path) -> Result<()> {
     use sha2::{Digest, Sha256};
     use std::io::Write;
+    // The client's own limit is thirty seconds for the whole request, which a
+    // program of this size can take longer than.
     let mut response = http
         .get(&asset.url)
+        .timeout(std::time::Duration::from_secs(900))
         .send()
         .await
         .map_err(reqwest::Error::without_url)
