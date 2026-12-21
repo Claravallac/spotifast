@@ -791,6 +791,11 @@ pub struct App {
     /// The lyric lines just copied (first, past the last) and when: they
     /// glow for a moment so the reader sees what went to the clipboard.
     pub lyrics_copied: Option<(usize, usize, Instant)>,
+    /// The lines marked by dragging over them: where the drag began and
+    /// where it is now (either may be first).
+    pub lyrics_selection: Option<(usize, usize)>,
+    /// A drag over the lyrics is held down.
+    pub lyrics_dragging: bool,
     pub show_devices: bool,
     pub toasts: Vec<Toast>,
     pub actions: Vec<Action>,
@@ -1552,6 +1557,8 @@ impl App {
             lyrics_translation_uri: None,
             lyrics_translation: Loadable::NotLoaded,
             lyrics_copied: None,
+            lyrics_selection: None,
+            lyrics_dragging: false,
             show_devices: false,
             toasts: Vec::new(),
             actions: Vec::new(),
@@ -4840,6 +4847,7 @@ impl App {
             return;
         }
         if self.lyrics_uri.as_deref() != Some(now.uri.as_str()) {
+            self.lyrics_selection = None;
             self.lyrics_retries = 0;
             self.lyrics_retry_at = None;
         }

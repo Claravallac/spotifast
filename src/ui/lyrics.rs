@@ -218,9 +218,10 @@ pub fn side_panel(app: &mut App, ui: &mut egui::Ui) {
                     )
                     .clicked()
                 {
-                    let text = lyrics_text(&lyrics.lines, 0);
-                    app.lyrics_copied = Some((0, lyrics.lines.len(), std::time::Instant::now()));
-                    app.actions.push(Action::CopyText(text));
+                    // What is marked, or all of it.
+                    let lines = lyrics.lines.clone();
+                    let (from, to) = selected_range(app, lines.len()).unwrap_or((0, lines.len()));
+                    copy_lines(app, &lines, from, to);
                 }
                 let loaded = matches!(&app.lyrics, Loadable::Loaded(Some(_)));
                 if loaded
@@ -252,12 +253,34 @@ pub fn side_panel(app: &mut App, ui: &mut egui::Ui) {
 
 /// The lines from `from` to the end, one to a line of text.
 fn lyrics_text(lines: &[crate::lyrics::Line], from: usize) -> String {
+    lyrics_range_text(lines, from, lines.len())
+}
+
+/// The lines `from..to`, one to a line of text.
+fn lyrics_range_text(lines: &[crate::lyrics::Line], from: usize, to: usize) -> String {
     lines
         .iter()
+        .take(to)
         .skip(from)
         .map(|line| line.text.as_str())
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// The lines the drag marked, as the range `from..to` of line indexes.
+fn selected_range(app: &App, lines: usize) -> Option<(usize, usize)> {
+    let (anchor, head) = app.lyrics_selection?;
+    let from = anchor.min(head);
+    let to = (anchor.max(head) + 1).min(lines);
+    (from < to).then_some((from, to))
+}
+
+/// Copies lines `from..to`, lets them glow, and drops the selection.
+fn copy_lines(app: &mut App, lines: &[crate::lyrics::Line], from: usize, to: usize) {
+    app.lyrics_copied = Some((from, to, std::time::Instant::now()));
+    app.lyrics_selection = None;
+    app.actions
+        .push(Action::CopyText(lyrics_range_text(lines, from, to)));
 }
 
 /// Under each line, in a smaller size: what the line says in the app's
@@ -397,6 +420,7 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
     } else {
         app.lyrics_copied = None;
     }
+    let selected = selected_range(app, lyrics.lines.len());
     let active = lyrics.active_line(now.position_ms);
     let follow = app.lyrics_following && app.lyrics_line_shown != Some(active);
     // The line being sung is bold and in the accent colour; every other
@@ -424,6 +448,9 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
             let mut sung_center = None;
             let mut sung_height = 0.0;
             let mut last_bottom = 0.0;
+            // Where each line, translation included, sits on screen, for
+            // the drag that marks lines.
+            let mut bands: Vec<(f32, f32)> = Vec::new();
             for (index, line) in lyrics.lines.iter().enumerate() {
                 let is_active = active == Some(index);
                 let lit = ui.ctx().animate_bool_with_time(
@@ -443,9 +470,9 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
                 } else {
                     line.text.as_str()
                 };
-                // Every line senses clicks, for its context menu; only timed
-                // lyrics seek on a click.
-                let sense = Sense::click();
+                // Every line senses clicks, for its context menu, and drags,
+                // to mark lines; only timed lyrics seek on a click.
+                let sense = Sense::click_and_drag();
                 let response = if crate::bidi::is_rtl(text) {
                     let galley = crate::bidi::layout(
                         ui.painter(),
@@ -479,6 +506,17 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
                 ) {
                     last_bottom = translated.bottom();
                 }
+                bands.push((line_top - LINE_GAP / 2.0, last_bottom + LINE_GAP / 2.0));
+                if let Some((from, to)) = selected
+                    && (from..to).contains(&index)
+                {
+                    let mark = egui::Rect::from_x_y_ranges(
+                        ui.max_rect().x_range(),
+                        (line_top - LINE_GAP / 2.0)..=(last_bottom + LINE_GAP / 2.0),
+                    );
+                    ui.painter()
+                        .rect_filled(mark, 6.0, palette.accent.gamma_multiply(0.22));
+                }
                 if let Some((from, to, fade)) = copied
                     && (from..to).contains(&index)
                 {
@@ -511,6 +549,14 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
                             .push(Action::CopyText(lyrics_text(&lyrics.lines, index)));
                     }
                 });
+                if response.drag_started() {
+                    app.lyrics_selection = Some((index, index));
+                    app.lyrics_dragging = true;
+                    // Reading what was marked, not following the song.
+                    app.lyrics_following = false;
+                } else if response.clicked() {
+                    app.lyrics_selection = None;
+                }
                 if lyrics.synced
                     && response.clicked()
                     && let Some(at_ms) = line.at_ms
@@ -522,6 +568,30 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
                     show_sung_line(ui, rect, None);
                 }
                 ui.add_space(LINE_GAP);
+            }
+            // While the drag is held the marked lines follow the pointer,
+            // and the list scrolls when it nears an edge.
+            if app.lyrics_dragging {
+                if ui.input(|input| input.pointer.primary_down()) {
+                    if let Some(pos) = ui.input(|input| input.pointer.interact_pos())
+                        && let Some((anchor, _)) = app.lyrics_selection
+                        && let Some(first) = bands.first()
+                    {
+                        let head = if pos.y < first.0 {
+                            0
+                        } else {
+                            bands
+                                .iter()
+                                .position(|(top, bottom)| pos.y >= *top && pos.y <= *bottom)
+                                .unwrap_or(bands.len() - 1)
+                        };
+                        app.lyrics_selection = Some((anchor, head));
+                    }
+                    widgets::scroll_during_drag(ui);
+                    ui.ctx().request_repaint();
+                } else {
+                    app.lyrics_dragging = false;
+                }
             }
             // Words without timing can only be followed by the clock: sit
             // at the part of the text the song is probably at.
@@ -548,6 +618,36 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
             ));
         },
     );
+    // Lines are marked: Copy (or Ctrl+C) takes them, Esc lets them go.
+    if let Some((from, to)) = selected
+        && !app.lyrics_dragging
+    {
+        let ctrl_c = ui.input(|input| {
+            input
+                .events
+                .iter()
+                .any(|event| matches!(event, egui::Event::Copy))
+        });
+        let escape = ui.input(|input| input.key_pressed(egui::Key::Escape));
+        let mut copy_now = ctrl_c;
+        let panel = scroll.inner_rect;
+        egui::Area::new(egui::Id::unique("lyrics-copy-selection"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(pos2(panel.center().x, panel.bottom() - 12.0))
+            .pivot(egui::Align2::CENTER_BOTTOM)
+            .show(ui.ctx(), |ui| {
+                if theme::pill_button(ui, &palette, &gettext(app.locale, "Copy selection"), true)
+                    .clicked()
+                {
+                    copy_now = true;
+                }
+            });
+        if copy_now {
+            copy_lines(app, &lyrics.lines, from, to);
+        } else if escape {
+            app.lyrics_selection = None;
+        }
+    }
     crate::autoscroll::lyrics(ui, scroll.id);
     // Scrolling by hand means the reader wants to look elsewhere; the
     // Follow button in the header picks the song back up.

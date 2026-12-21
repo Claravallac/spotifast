@@ -4407,3 +4407,7 @@ msgstr "A build {build} do Spotifast+ está disponível"
 #, rust-format
 msgid "Couldn't check for Spotifast+ builds: {error}"
 msgstr "Não foi possível procurar builds do Spotifast+: {error}"
+
+#: src/ui/lyrics.rs
+msgid "Copy selection"
+msgstr "Copiar seleção"
