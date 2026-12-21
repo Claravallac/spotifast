@@ -393,24 +393,35 @@ pub fn shortcuts(locale: Locale) -> Vec<(Cow<'static, str>, Cow<'static, str>)> 
             gettext(locale, "Go to the playing album"),
         ),
         (keys(WINAMP_SHORTCUT), gettext(locale, "Mini player")),
+        #[cfg(feature = "milkdrop")]
         (
             keys(MILKDROP_SHORTCUT),
             gettext(locale, "MilkDrop, under the mini player"),
         ),
+        #[cfg(feature = "milkdrop")]
         (
             // Translators: Keep the key name F. Translate "or" and "double-click".
             gettext(locale, "F  or  double-click"),
             gettext(locale, "MilkDrop: fill the screen"),
         ),
+        #[cfg(feature = "milkdrop")]
         (keys("→  /  N"), gettext(locale, "MilkDrop: next preset")),
+        #[cfg(feature = "milkdrop")]
         (
             keys("←  /  P"),
             gettext(locale, "MilkDrop: previous preset"),
         ),
+        #[cfg(feature = "milkdrop")]
         (keys("L"), gettext(locale, "MilkDrop: keep this preset")),
+        #[cfg(feature = "milkdrop")]
         (
             keys("Esc"),
             gettext(locale, "MilkDrop: leave full screen, or close"),
+        ),
+        #[cfg(not(feature = "milkdrop"))]
+        (
+            keys(MILKDROP_SHORTCUT),
+            gettext(locale, "Visualisation"),
         ),
         (
             keys(platform_shortcut("Ctrl+,", "Cmd+,")),
