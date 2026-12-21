@@ -572,6 +572,18 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 {
                     app.actions.push(Action::Open(Page::Settings));
                 }
+                // Bound here so the translated text outlives the button.
+                let (hint_ctrl, hint_cmd) = if cfg!(feature = "milkdrop") {
+                    (
+                        gettext(locale, "MilkDrop visualiser (Ctrl+Shift+K)"),
+                        gettext(locale, "MilkDrop visualiser (Cmd+Shift+K)"),
+                    )
+                } else {
+                    (
+                        gettext(locale, "Visualiser (Ctrl+Shift+K)"),
+                        gettext(locale, "Visualiser (Cmd+Shift+K)"),
+                    )
+                };
                 if app.visualizers_available()
                     && theme::icon_button(
                         ui,
@@ -583,17 +595,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                             palette.secondary
                         },
                         palette.text,
-                        if cfg!(feature = "milkdrop") {
-                            super::keys::platform_shortcut(
-                                &gettext(locale, "MilkDrop visualiser (Ctrl+Shift+K)"),
-                                &gettext(locale, "MilkDrop visualiser (Cmd+Shift+K)"),
-                            )
-                        } else {
-                            super::keys::platform_shortcut(
-                                &gettext(locale, "Visualiser (Ctrl+Shift+K)"),
-                                &gettext(locale, "Visualiser (Cmd+Shift+K)"),
-                            )
-                        },
+                        super::keys::platform_shortcut(&hint_ctrl, &hint_cmd),
                     )
                     .clicked()
                 {
