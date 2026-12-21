@@ -4454,3 +4454,23 @@ msgstr "A build {build} saiu, e você tem a build {current}."
 
 msgid "Suggested"
 msgstr "Sugerida"
+
+#: src/ui/player_bar.rs
+msgid "A-B repeat: set the start"
+msgstr "Repetição A-B: marcar o início"
+
+#: src/ui/player_bar.rs
+msgid "A-B repeat: set the end"
+msgstr "Repetição A-B: marcar o fim"
+
+#: src/ui/player_bar.rs
+msgid "A-B repeat: turn off"
+msgstr "Repetição A-B: desligar"
+
+#: src/ui/settings.rs
+msgid "A-B repeat (beta)"
+msgstr "Repetição A-B (beta)"
+
+#: src/ui/settings.rs
+msgid "A button beside Shuffle that loops one stretch of the song: press it at the start, again at the end, and a third time to stop."
+msgstr "Um botão ao lado do Shuffle que repete um trecho da música: aperte no início, de novo no fim e uma terceira vez para parar."
