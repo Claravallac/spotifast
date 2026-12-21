@@ -50,6 +50,18 @@ pub struct Asset {
     pub digest: Option<String>,
 }
 
+/// How much of the program has arrived, and how much there will be, for the
+/// bar the update notice draws. Only one install runs at a time.
+static DOWNLOADED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static EXPECTED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How far the download has come, from 0 to 1, when its size is known.
+pub fn progress() -> Option<f32> {
+    use std::sync::atomic::Ordering::Relaxed;
+    let expected = EXPECTED.load(Relaxed);
+    (expected > 0).then(|| (DOWNLOADED.load(Relaxed) as f32 / expected as f32).clamp(0.0, 1.0))
+}
+
 /// The name the build workflow gives the Windows program.
 const ASSET_NAME: &str = "spotifast.exe";
 
@@ -204,6 +216,8 @@ async fn download(http: &reqwest::Client, asset: &Asset, to: &std::path::Path) -
         std::fs::File::create(to).with_context(|| format!("could not write {}", to.display()))?;
     let mut hash = Sha256::new();
     let mut size = 0u64;
+    DOWNLOADED.store(0, std::sync::atomic::Ordering::Relaxed);
+    EXPECTED.store(asset.size, std::sync::atomic::Ordering::Relaxed);
     let mut first = [0u8; 2];
     while let Some(chunk) = response
         .chunk()
@@ -215,6 +229,7 @@ async fn download(http: &reqwest::Client, asset: &Asset, to: &std::path::Path) -
             first.copy_from_slice(&chunk[..2]);
         }
         size += chunk.len() as u64;
+        DOWNLOADED.store(size, std::sync::atomic::Ordering::Relaxed);
         hash.update(&chunk);
         file.write_all(&chunk)
             .context("could not write the download")?;

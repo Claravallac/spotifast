@@ -90,7 +90,16 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                     }
                     ui.add_space(20.0);
                     if app.plus_installing {
-                        theme::text(ui, gettext(locale, "Downloading the update…"), theme::regular(14.0), palette.secondary);
+                        let progress = crate::plus::progress();
+                        let label = match progress {
+                            Some(done) => format!("{} {}%", gettext(locale, "Downloading the update…"), (done * 100.0) as u32),
+                            None => gettext(locale, "Downloading the update…").into_owned(),
+                        };
+                        theme::text(ui, label, theme::regular(14.0), palette.secondary);
+                        if let Some(done) = progress {
+                            ui.add_space(8.0);
+                            ui.add(egui::ProgressBar::new(done).fill(palette.accent).desired_height(6.0));
+                        }
                         ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
                     } else {
                         buttons(ui, |ui| {
