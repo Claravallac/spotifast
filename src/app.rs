@@ -5377,7 +5377,7 @@ impl App {
     /// skin, whose panel has it; not on a trip to full screen from a skin,
     /// which took it along; and not while MilkDrop is behind the lyrics. One
     /// child draws at a time, and the window comes back when that ends.
-    fn plain_milkdrop_wanted(&self) -> bool {
+    pub(crate) fn plain_milkdrop_wanted(&self) -> bool {
         self.settings.milkdrop_open
             && !self.milkdrop_framed()
             && !self.skin_return
@@ -14998,6 +14998,13 @@ impl App {
                     return;
                 }
                 self.milkdrop_backdrop = true;
+                // With no MilkDrop, full screen takes the visualisation the
+                // panel was showing.
+                #[cfg(not(feature = "milkdrop"))]
+                if self.settings.lyrics_visual.is_none() {
+                    self.settings.lyrics_visual = Some(self.settings.visual_style);
+                    self.mark_settings_dirty();
+                }
                 if self.settings.winamp_window {
                     // One window at a time: the mini player's goes, the main
                     // one comes, and full screen follows as it arrives.
@@ -15033,6 +15040,10 @@ impl App {
             Action::RetryLyricsTranslation => {
                 self.lyrics_translation_uri = None;
                 self.lyrics_translation = Loadable::NotLoaded;
+            }
+            Action::CycleVisualStyle => {
+                self.settings.visual_style = self.settings.visual_style.cycle();
+                self.mark_settings_dirty();
             }
             Action::CycleLyricsVisual => {
                 self.settings.lyrics_visual =

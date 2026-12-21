@@ -462,6 +462,9 @@ pub struct Settings {
     /// none leaves the cover's art.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lyrics_visual: Option<crate::wmpvis::Style>,
+    /// The visualisation in the visualiser window and the mini player's panel.
+    #[serde(default, skip_serializing_if = "crate::wmpvis::Style::is_default")]
+    pub visual_style: crate::wmpvis::Style,
     /// Each lyric line has its translation under it, in the app's language.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lyrics_translation: bool,
@@ -601,6 +604,7 @@ impl Default for Settings {
             milkdrop_panel_height: 232,
             lyrics_milkdrop: false,
             lyrics_visual: None,
+            visual_style: crate::wmpvis::Style::default(),
             lyrics_translation: false,
             milkdrop_size: crate::milkdrop::DEFAULT_SIZE,
             proxy_mode: ProxyMode::System,

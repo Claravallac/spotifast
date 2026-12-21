@@ -12,9 +12,10 @@ use egui::{Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, pos2, vec2};
 use serde::{Deserialize, Serialize};
 
 /// One of the visualisations.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Style {
     /// Spectrum bars standing on their own reflection.
+    #[default]
     Bars,
     /// A glowing waveform.
     Scope,
@@ -35,6 +36,18 @@ impl Style {
             Some(Style::Ambience) => Some(Style::Battery),
             Some(Style::Battery) => None,
         }
+    }
+
+    /// The one after `self`, round to the first: for a window that always
+    /// shows one.
+    pub fn cycle(self) -> Style {
+        Style::next(Some(self)).unwrap_or_default()
+    }
+
+    /// Whether this is the style a fresh install starts on, so settings
+    /// need not write it.
+    pub fn is_default(&self) -> bool {
+        *self == Style::default()
     }
 
     /// The visualisation's name, as it is shown: a name, so untranslated.

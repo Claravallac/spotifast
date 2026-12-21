@@ -1527,6 +1527,9 @@ pub enum Action {
     /// The next Media Player style visualisation behind full screen lyrics,
     /// and none after the last.
     CycleLyricsVisual,
+    /// The next visualisation in the visualiser window and the mini
+    /// player's panel.
+    CycleVisualStyle,
     /// Shows or hides each lyric line's translation.
     ToggleLyricsTranslation,
     /// Asks again for a translation that failed.

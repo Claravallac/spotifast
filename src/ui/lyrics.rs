@@ -1029,44 +1029,14 @@ fn cover_opens_immersive(app: &mut App, ui: &egui::Ui, cover: Rect, art: bool) {
 /// A Media Player style visualisation filling `rect` behind the words,
 /// dimmed so they stay clear. `false` when none is chosen: the art shows.
 fn wmp_backdrop(app: &mut App, ui: &mut egui::Ui, rect: Rect) -> bool {
-    use crate::vis;
     let Some(style) = app.settings.lyrics_visual else {
         return false;
     };
-    let now = app.now_playing();
-    let sounding = app.visualizer_sounding(now.as_ref());
-    let (spectrum, wave) = if sounding {
-        (
-            app.winamp
-                .tap
-                .window(vis::WIDE_SAMPLES, app.visualizer_lag()),
-            app.winamp
-                .tap
-                .window(vis::SCOPE_SAMPLES, app.visualizer_lag()),
-        )
-    } else {
-        (Vec::new(), Vec::new())
-    };
-    let bands = app.wmp_analyser.step(&spectrum, std::time::Instant::now());
-    let peaks = app.wmp_analyser.peaks();
+    let ctx = ui.ctx().clone();
     let painter = ui.painter().with_clip_rect(rect);
-    painter.rect_filled(rect, 0.0, Color32::from_rgb(5, 6, 12));
-    crate::wmpvis::paint(
-        &painter,
-        rect,
-        style,
-        &crate::wmpvis::Frame {
-            bands: &bands,
-            peaks: &peaks,
-            wave: &wave,
-            time: ui.input(|input| input.time) as f32,
-        },
-    );
+    super::visual::paint(app, &ctx, &painter, rect, style);
     // A veil, so the words read over the brightest frame.
     painter.rect_filled(rect, 0.0, Color32::from_black_alpha(95));
-    if sounding || !app.wmp_analyser.settled() {
-        theme::visualiser_frame(ui.ctx(), app.visualiser_fps());
-    }
     true
 }
 

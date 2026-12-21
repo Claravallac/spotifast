@@ -33,6 +33,8 @@ mod equalizer;
 mod milkdrop;
 mod pixel_text;
 mod playlist;
+#[cfg(not(feature = "milkdrop"))]
+mod visual;
 mod wmp;
 
 pub use pixel_text::PixelText;
@@ -48,7 +50,8 @@ const MILKDROP_PANEL_MAX: u32 = 960;
 
 /// The panel's height in the stack, if it is open in this build.
 fn docked_milkdrop(settings: &crate::settings::Settings) -> Option<u32> {
-    (cfg!(feature = "milkdrop") && settings.milkdrop_open)
+    settings
+        .milkdrop_open
         .then(|| clamped_panel(settings.milkdrop_panel_height))
 }
 
@@ -544,7 +547,17 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
     }
     #[cfg(not(feature = "milkdrop"))]
-    let _ = below_y;
+    if app.milkdrop_framed() {
+        let mut below = View {
+            ui: view.ui,
+            origin: origin + vec2(0.0, below_y as f32 * unit),
+            unit,
+            skin: &skin,
+            textures: &textures,
+            mask: None,
+        };
+        visual::show(app, &mut below, focused);
+    }
 
     if vis_moving {
         crate::theme::visualiser_frame(&ctx, app.visualiser_fps());

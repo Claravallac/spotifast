@@ -2143,7 +2143,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 .join(" "),
         ),
     ];
-    if visualizers && section_matches(&needle, "MilkDrop", &milkdrop_rows) {
+    if cfg!(feature = "milkdrop")
+        && visualizers
+        && section_matches(&needle, "MilkDrop", &milkdrop_rows)
+    {
         any_visible = true;
         section(ui, &palette, "MilkDrop", |ui| {
             filtered_row(ui, &palette, &needle, "MilkDrop", &milkdrop_rows[0], |ui| {

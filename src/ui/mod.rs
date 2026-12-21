@@ -26,6 +26,7 @@ pub mod skin_cards;
 mod soloist;
 pub mod topbar;
 mod update;
+pub(crate) mod visual;
 pub mod widgets;
 pub mod winamp;
 
@@ -114,6 +115,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     devices::popup(app, ctx);
     dialogs::show(app, ctx);
     update::show(app, ctx);
+    #[cfg(not(feature = "milkdrop"))]
+    visual::window(app, ctx);
     widgets::drag_ghost(ctx, &app.palette, app.locale);
     toasts(app, ctx, theme::PLAYER_BAR_HEIGHT + 16.0);
     caption_buttons(ui, &app.palette, app.locale);

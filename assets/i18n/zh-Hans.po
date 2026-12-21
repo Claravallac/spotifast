@@ -4256,3 +4256,11 @@ msgstr "Change the visualization (V)"
 #: src/ui/lyrics.rs
 msgid "Full screen lyrics: change the visualization"
 msgstr "Full screen lyrics: change the visualization"
+
+#: src/ui/topbar.rs
+msgid "Visualiser (Ctrl+Shift+K)"
+msgstr "Visualiser (Ctrl+Shift+K)"
+
+#: src/ui/topbar.rs
+msgid "Visualiser (Cmd+Shift+K)"
+msgstr "Visualiser (Cmd+Shift+K)"
