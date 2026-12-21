@@ -762,6 +762,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let apply_playback_note = gettext(locale, "Restart local playback to apply these settings.");
     let show_in_dock = gettext(locale, "Show in Dock");
     let start_with_computer = gettext(locale, "Start with your computer");
+    let ab_repeat = gettext(locale, "A-B repeat (beta)");
     let start_choice = app.start_with_computer();
     let start_detail = start_with_computer_detail(
         locale,
@@ -851,6 +852,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         )
         .when(!cfg!(target_os = "macos")),
         RowText::new(start_with_computer.clone(), start_detail).when(start_available),
+        RowText::new(
+            ab_repeat.clone(),
+            gettext(
+                locale,
+                "A button beside Shuffle that loops one stretch of the song: press it at the start, again at the end, and a third time to stop.",
+            ),
+        ),
     ];
     for index in [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12] {
         playback_rows[index].available &= built_in;
@@ -976,6 +984,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 if widgets::switch(ui, &palette, &gapless, &mut app.settings.gapless).changed() {
                     changed = true;
                     playback_dirty = true;
+                }
+            });
+            filtered_row(ui, &palette, &needle, &playback, &playback_rows[16], |ui| {
+                if widgets::switch(ui, &palette, &ab_repeat, &mut app.settings.ab_repeat).changed() {
+                    changed = true;
                 }
             });
             filtered_row(ui, &palette, &needle, &playback, &playback_rows[6], |ui| {
