@@ -3932,6 +3932,14 @@ impl App {
                     self.load_home(true);
                 }
             }
+            Page::Profile => {
+                if self.home.top_artists.get().is_none()
+                    || self.home.top_tracks.get().is_none()
+                    || self.home.refresh_failed
+                {
+                    self.load_home(true);
+                }
+            }
             Page::TopSongs => {
                 if self.home.top_songs.get().is_none() {
                     self.load_top_songs(true);
@@ -6966,6 +6974,11 @@ impl App {
                     self.load_home(self.home.refresh_failed);
                 }
             }
+            Page::Profile => {
+                if self.network_reachable {
+                    self.load_home(self.home.refresh_failed);
+                }
+            }
             Page::TopSongs => {
                 if self.network_reachable {
                     self.load_top_songs(false);
@@ -7625,7 +7638,7 @@ impl App {
                     }
                 }
             }
-            Page::Home => {
+            Page::Home | Page::Profile => {
                 if let Some(offset) = self.library.playlists_next.take() {
                     self.library.playlists_asked = Some(offset);
                     self.backend.api(ApiRequest::MyPlaylists {
@@ -7796,7 +7809,7 @@ impl App {
 
     fn reload(&mut self, page: Page) {
         match &page {
-            Page::Home => self.load_home(true),
+            Page::Home | Page::Profile => self.load_home(true),
             Page::TopSongs => self.load_top_songs(true),
             Page::NewReleases => {
                 self.load_new_releases();

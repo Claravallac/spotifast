@@ -448,7 +448,7 @@ fn release_card(app: &mut App, ui: &mut egui::Ui, album: &Album) {
         });
 }
 
-fn playlist_cards(app: &mut App, ui: &mut egui::Ui, menu: &str, playlists: &[Playlist]) {
+pub(super) fn playlist_cards(app: &mut App, ui: &mut egui::Ui, menu: &str, playlists: &[Playlist]) {
     for playlist in playlists {
         let subtitle = playlist
             .description
@@ -735,7 +735,7 @@ fn podcasts(app: &mut App, ui: &mut egui::Ui) {
     );
 }
 
-fn top_artists(app: &mut App, ui: &mut egui::Ui) {
+pub(super) fn top_artists(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let artists = match app.home.top_artists.clone() {
         Loadable::Loaded(artists) => artists,
@@ -892,7 +892,7 @@ fn track_list(
     ui.add_space(16.0);
 }
 
-fn top_tracks(app: &mut App, ui: &mut egui::Ui) {
+pub(super) fn top_tracks(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let title = gettext(app.locale, "Your top songs");
     let more = gettext(app.locale, "Show more top songs");

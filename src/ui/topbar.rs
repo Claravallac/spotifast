@@ -505,6 +505,14 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                         if super::widgets::menu_item(
                             ui,
                             &palette,
+                            Some(Icon::User),
+                            &gettext(locale, "Profile"),
+                        ) {
+                            app.actions.push(Action::Open(Page::Profile));
+                        }
+                        if super::widgets::menu_item(
+                            ui,
+                            &palette,
                             Some(Icon::Settings),
                             &gettext(locale, "Settings"),
                         ) {

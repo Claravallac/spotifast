@@ -4427,3 +4427,13 @@ msgstr "Visualizador (Ctrl+Shift+K)"
 #: src/ui/topbar.rs
 msgid "Visualiser (Cmd+Shift+K)"
 msgstr "Visualizador (Cmd+Shift+K)"
+
+msgid "Profile"
+msgstr "Perfil"
+
+msgid "Your playlists"
+msgstr "Suas playlists"
+
+#. Translators: {count} is how many playlists the account made.
+msgid "Playlists: {count}"
+msgstr "Playlists: {count}"
