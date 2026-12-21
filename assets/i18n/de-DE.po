@@ -4486,3 +4486,6 @@ msgstr "Couldn't install the update: {error}"
 #. Translators: {build} and {current} are build numbers.
 msgid "Build {build} is out, and you have build {current}."
 msgstr "Build {build} is out, and you have build {current}."
+
+msgid "Suggested"
+msgstr "Suggested"

@@ -4465,3 +4465,6 @@ msgstr "Não foi possível instalar a atualização: {error}"
 #. Translators: {build} and {current} are build numbers.
 msgid "Build {build} is out, and you have build {current}."
 msgstr "A build {build} saiu, e tens a build {current}."
+
+msgid "Suggested"
+msgstr "Sugerida"

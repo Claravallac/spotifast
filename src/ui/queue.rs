@@ -759,13 +759,34 @@ fn queue_row(app: &mut App, ui: &mut egui::Ui, index: usize, compact: bool, shif
             position: None,
         },
     );
-    // A song Smart shuffle added wears a sparkle in the row's corner.
+    // A song Smart shuffle added is tinted and wears a "Suggested" tag with a
+    // sparkle in the row's top right corner.
     if app.is_smart_suggestion(item.uri()) {
+        let palette = app.palette;
+        let accent = palette.accent;
+        let label = gettext(app.locale, "Suggested").into_owned();
+        let painter = ui.painter();
+        painter.rect_filled(row.rect, 6.0, accent.gamma_multiply(0.10));
+        let galley = painter.layout_no_wrap(label, theme::semibold(10.0), accent);
+        let pad = egui::vec2(7.0, 2.5);
+        let size = galley.size() + pad * 2.0 + egui::vec2(11.0, 0.0);
+        let tag = egui::Rect::from_min_size(
+            egui::pos2(row.rect.right() - size.x - 8.0, row.rect.top() + 5.0),
+            size,
+        );
+        let rounding = tag.height() / 2.0;
+        painter.rect_filled(tag, rounding, palette.window);
+        painter.rect_filled(tag, rounding, accent.gamma_multiply(0.22));
         widgets::paint_sparkle(
-            ui.painter(),
-            row.rect.left_top() + egui::vec2(7.0, 8.0),
+            painter,
+            egui::pos2(tag.left() + pad.x + 3.5, tag.center().y),
             3.4,
-            app.palette.accent,
+            accent,
+        );
+        painter.galley(
+            egui::pos2(tag.left() + pad.x + 11.0, tag.top() + pad.y),
+            galley,
+            accent,
         );
     }
 }
