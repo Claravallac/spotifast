@@ -4177,17 +4177,8 @@ msgstr ""
 msgid "Open release page"
 msgstr ""
 
-#: src/ui/dialogs.rs
-msgid "Update to the official Spotifast?"
-msgstr ""
 
-#: src/ui/dialogs.rs
-msgid "This is Spotifast+, a modified version. The official update replaces it, and the changes in Spotifast+ will no longer be available."
-msgstr ""
 
-#: src/ui/dialogs.rs
-msgid "Update anyway"
-msgstr ""
 
 #: src/ui/dialogs.rs
 msgid "Check for Spotifast+ builds"

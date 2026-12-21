@@ -4387,17 +4387,8 @@ msgstr "A build {build} saiu e você está na build {current}. Baixe na página 
 msgid "Open release page"
 msgstr "Abrir página da release"
 
-#: src/ui/dialogs.rs
-msgid "Update to the official Spotifast?"
-msgstr "Atualizar para o Spotifast oficial?"
 
-#: src/ui/dialogs.rs
-msgid "This is Spotifast+, a modified version. The official update replaces it, and the changes in Spotifast+ will no longer be available."
-msgstr "Este é o Spotifast+, uma versão modificada. A atualização oficial o substitui, e as mudanças do Spotifast+ deixarão de estar disponíveis."
 
-#: src/ui/dialogs.rs
-msgid "Update anyway"
-msgstr "Atualizar mesmo assim"
 
 #: src/ui/dialogs.rs
 msgid "Check for Spotifast+ builds"

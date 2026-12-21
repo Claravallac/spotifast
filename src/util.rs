@@ -261,6 +261,42 @@ fn triangle_distance(p: (f32, f32), a: (f32, f32), b: (f32, f32), c: (f32, f32))
     if inside { 0.0 } else { d1.min(d2).min(d3) }
 }
 
+/// `colour` turned from the mark's green to Spotifast+'s purple: the same
+/// light and saturation at another hue.
+fn purple(colour: [f32; 3]) -> [f32; 3] {
+    const TURN: f32 = 122.0;
+    let [r, g, b] = [colour[0] / 255.0, colour[1] / 255.0, colour[2] / 255.0];
+    let (high, low) = (r.max(g).max(b), r.min(g).min(b));
+    let chroma = high - low;
+    if chroma <= f32::EPSILON {
+        return colour;
+    }
+    let hue = if high == r {
+        60.0 * (((g - b) / chroma).rem_euclid(6.0))
+    } else if high == g {
+        60.0 * ((b - r) / chroma + 2.0)
+    } else {
+        60.0 * ((r - g) / chroma + 4.0)
+    };
+    let hue = (hue + TURN).rem_euclid(360.0);
+    let sector = hue / 60.0;
+    let x = chroma * (1.0 - (sector % 2.0 - 1.0).abs());
+    let (r1, g1, b1) = match sector as u32 {
+        0 => (chroma, x, 0.0),
+        1 => (x, chroma, 0.0),
+        2 => (0.0, chroma, x),
+        3 => (0.0, x, chroma),
+        4 => (x, 0.0, chroma),
+        _ => (chroma, 0.0, x),
+    };
+    let shift = low;
+    [
+        (r1 + shift) * 255.0,
+        (g1 + shift) * 255.0,
+        (b1 + shift) * 255.0,
+    ]
+}
+
 /// The mark on a 128-unit square, as `packaging/icons/spotifast.svg` draws
 /// it: a disc of radius 62 and a play triangle with corners rounded by 5,
 /// set a little left of its box so it looks centred. `polished` adds the
@@ -305,6 +341,11 @@ fn mark_rgba(size: usize, polished: bool) -> Vec<u8> {
             } else {
                 GREEN
             };
+            // A numbered Spotifast+ build wears a purple mark, so it is
+            // told apart from the vanilla app in the taskbar and the tray.
+            if crate::plus::is_mod() {
+                colour = purple(colour);
+            }
             let triangle = triangle_distance((u, v), (49.2, 43.5), (49.2, 84.5), (86.1, 64.0));
             let glyph = ((5.0 - triangle) * unit + 0.5).clamp(0.0, 1.0);
             colour = mix(colour, INK, glyph);
@@ -698,5 +739,17 @@ mod tests {
             html_links(spoofed).1,
             [(0..1, "spotify:playlist:pl1".to_string())]
         );
+    }
+}
+
+#[cfg(test)]
+mod purple_tests {
+    use super::purple;
+
+    #[test]
+    fn the_marks_green_turns_to_purple_and_greys_stay_grey() {
+        let [r, g, b] = purple([30.0, 215.0, 96.0]);
+        assert!((r - 102.0).abs() < 1.5 && (g - 30.0).abs() < 1.5 && (b - 215.0).abs() < 1.5);
+        assert_eq!(purple([40.0, 40.0, 40.0]), [40.0, 40.0, 40.0]);
     }
 }

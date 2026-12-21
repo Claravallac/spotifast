@@ -784,8 +784,6 @@ pub struct App {
     pub plus_update: Option<crate::plus::Release>,
     /// This run has looked for a newer Spotifast+ build.
     plus_checked: bool,
-    /// The person accepted that the official update replaces Spotifast+.
-    vanilla_update_confirmed: bool,
     /// The track the translation below is for, once asked for.
     lyrics_translation_uri: Option<String>,
     /// The lyrics' lines in the app's language, one per line of lyrics.
@@ -1551,7 +1549,6 @@ impl App {
             lyrics_line_shown: None,
             plus_update: None,
             plus_checked: false,
-            vanilla_update_confirmed: false,
             lyrics_translation_uri: None,
             lyrics_translation: Loadable::NotLoaded,
             lyrics_copied: None,
@@ -4983,6 +4980,7 @@ impl App {
         // Not on a metered connection or without internet: the check waits
         // for a connection that will do, and checking by hand still works.
         if self.settings.check_for_updates
+            && !crate::plus::is_mod()
             && !self.offline
             && !self.downloads_wait()
             && self
@@ -6185,7 +6183,11 @@ impl App {
                 MenuCommand::ToggleMute => (Action::ToggleMute, false),
                 MenuCommand::CheckForUpdates => (Action::CheckForUpdates, false),
                 MenuCommand::OpenRepo => (
-                    Action::OpenUrl("https://github.com/crmne/spotifast".into()),
+                    Action::OpenUrl(if crate::plus::is_mod() {
+                        format!("https://github.com/{}", crate::plus::REPO)
+                    } else {
+                        "https://github.com/crmne/spotifast".into()
+                    }),
                     false,
                 ),
                 MenuCommand::Home => (Action::Open(Page::Home), true),
@@ -14359,18 +14361,12 @@ impl App {
                     self.backend.send(Command::DiscoverReceivers);
                 }
             }
-            Action::CheckForUpdates => self.check_for_updates(true),
-            Action::CheckPlusUpdate => {
+            Action::CheckForUpdates => {
                 if crate::plus::is_mod() {
                     self.backend.send(Command::CheckPlusUpdate { manual: true });
                 } else {
-                    self.toast(gettext(self.locale, "Spotifast+ is up to date"));
+                    self.check_for_updates(true);
                 }
-            }
-            Action::ConfirmVanillaUpdate => {
-                self.vanilla_update_confirmed = true;
-                self.dialog = self.duplicate_prompts.pop_front();
-                self.actions.push(Action::DownloadUpdate);
             }
             Action::ShowUpdate => {
                 self.show_update = true;
@@ -14381,11 +14377,7 @@ impl App {
                 }
             }
             Action::DownloadUpdate => {
-                // The official release replaces Spotifast+ with the vanilla
-                // app: ask first, once.
-                if crate::plus::is_mod() && !self.vanilla_update_confirmed {
-                    self.dialog = Some(Dialog::ConfirmVanillaUpdate);
-                } else if matches!(
+                if matches!(
                     self.update_download,
                     crate::updates::DownloadState::Idle | crate::updates::DownloadState::Failed(_)
                 ) && let Some(release) = self.update.clone()
@@ -15169,6 +15161,11 @@ impl App {
     }
 
     fn check_for_updates(&mut self, manual: bool) {
+        // Spotifast+ updates only through its own releases: the official
+        // ones would replace it with the vanilla app.
+        if crate::plus::is_mod() {
+            return;
+        }
         if self.update_checking
             || (self.offline && self.update_source.is_github())
             || !matches!(
@@ -15718,6 +15715,7 @@ impl App {
         }
         // A check or a download on its way wakes the app when it answers.
         if self.settings.check_for_updates
+            && !crate::plus::is_mod()
             && !self.offline
             && !self.downloads_wait()
             && !self.update_checking

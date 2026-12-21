@@ -2467,7 +2467,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             ),
         ),
     ];
-    if section_matches(&needle, &updates, &update_rows) {
+    // Spotifast+ updates from its own releases, through About.
+    if !crate::plus::is_mod() && section_matches(&needle, &updates, &update_rows) {
         any_visible = true;
         section(ui, &palette, &updates, |ui| {
             filtered_row(ui, &palette, &needle, &updates, &update_rows[0], |ui| {
@@ -2502,7 +2503,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         locale,
         "Built with Rust, egui, fastframe, and librespot. Not affiliated with Spotify.",
     );
-    let check_for_updates = gettext(locale, "Check for updates");
+    let check_for_updates = if crate::plus::is_mod() {
+        gettext(locale, "Check for Spotifast+ builds")
+    } else {
+        gettext(locale, "Check for updates")
+    };
     let checking = gettext(locale, "Checking…");
     let keyboard_shortcuts = gettext(locale, "Keyboard shortcuts");
     let release_notes = gettext(locale, "Release notes");
@@ -2555,25 +2560,17 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 if theme::soft_button(
                     ui,
                     &palette,
-                    Some(Icon::Refresh),
-                    &gettext(locale, "Check for Spotifast+ builds"),
-                    false,
-                )
-                .clicked()
-                {
-                    app.actions.push(Action::CheckPlusUpdate);
-                }
-                if theme::soft_button(
-                    ui,
-                    &palette,
                     Some(Icon::ExternalLink),
                     &release_notes,
                     false,
                 )
                 .clicked()
                 {
-                    app.actions
-                        .push(Action::OpenUrl(RELEASE_NOTES_URL.to_owned()));
+                    app.actions.push(Action::OpenUrl(if crate::plus::is_mod() {
+                        format!("https://github.com/{}/releases", crate::plus::REPO)
+                    } else {
+                        RELEASE_NOTES_URL.to_owned()
+                    }));
                 }
                 if theme::soft_button(ui, &palette, Some(Icon::Info), &keyboard_shortcuts, false)
                     .clicked()
@@ -2583,8 +2580,12 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 if theme::soft_button(ui, &palette, Some(Icon::ExternalLink), &source_code, false)
                     .clicked()
                 {
-                    ui.ctx()
-                        .open_url(egui::OpenUrl::new_tab(env!("CARGO_PKG_REPOSITORY")));
+                    let repository = if crate::plus::is_mod() {
+                        format!("https://github.com/{}", crate::plus::REPO)
+                    } else {
+                        env!("CARGO_PKG_REPOSITORY").to_owned()
+                    };
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(repository));
                 }
                 // fastframe is a name, so the label stays untranslated.
                 if theme::soft_button(ui, &palette, Some(Icon::ExternalLink), "fastframe", false)

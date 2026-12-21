@@ -1134,8 +1134,6 @@ pub enum Dialog {
     PersonalAppIntro,
     /// A newer Spotifast+ build is out; the person downloads it by hand.
     PlusUpdate(crate::plus::Release),
-    /// The official updater would replace Spotifast+ with the vanilla app.
-    ConfirmVanillaUpdate,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1407,10 +1405,6 @@ pub enum Action {
     ToggleDevicesPopup,
     /// Ask GitHub for the latest release and report the result to the user.
     CheckForUpdates,
-    /// Looks for a newer Spotifast+ build; says so when there is none.
-    CheckPlusUpdate,
-    /// The person accepted that the official update replaces Spotifast+.
-    ConfirmVanillaUpdate,
     ShowUpdate,
     DownloadUpdate,
     InstallUpdate,

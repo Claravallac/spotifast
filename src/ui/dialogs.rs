@@ -87,20 +87,6 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                         }
                     });
                 }
-                Dialog::ConfirmVanillaUpdate => {
-                    theme::text(ui, gettext(locale, "Update to the official Spotifast?"), theme::bold(20.0), palette.text);
-                    ui.add_space(8.0);
-                    ui.add(egui::Label::new(egui::RichText::new(gettext(locale, "This is Spotifast+, a modified version. The official update replaces it, and the changes in Spotifast+ will no longer be available.")).font(theme::regular(14.0)).color(palette.secondary)).wrap());
-                    ui.add_space(20.0);
-                    buttons(ui, |ui| {
-                        if theme::pill_button(ui, &palette, &gettext(locale, "Update anyway"), true).clicked() {
-                            app.actions.push(Action::ConfirmVanillaUpdate);
-                        }
-                        if theme::pill_button(ui, &palette, &gettext(locale, "Cancel"), false).clicked() {
-                            app.actions.push(Action::CloseDialog);
-                        }
-                    });
-                }
                 Dialog::CreatePlaylist { .. } => create_playlist(app, ui),
                 Dialog::EditPlaylist { .. } => edit_playlist(app, ui),
                 Dialog::ConfirmDeletePlaylist { id, name, owned } => {
