@@ -450,6 +450,7 @@ impl View<'_> {
 /// The whole window, drawn into the root.
 pub fn show(app: &mut App, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
+    crate::ab_loop::keep(app, &ctx);
     if app.winamp.skin.wmp.is_some() {
         wmp::show(app, ui);
         return;
