@@ -508,7 +508,7 @@ pub(crate) fn run() -> eframe::Result<()> {
     if let Some(name) = cli.device_name {
         settings.device_name = name;
     }
-    crate::plus::clean_up_after_update();
+    spotifast::plus::clean_up_after_update();
     fastframe_titlebar::init();
     fastframe_titlebar::set_enabled(settings.custom_titlebar);
     // Colour emoji: the fonts are found off this thread. A demo capture
