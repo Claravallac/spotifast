@@ -1,23 +1,63 @@
 <p align="center">
-  <img src="docs/assets/images/logo.svg" alt="Spotifast logo" width="88" height="88">
+  <img src="docs/assets/images/logo-plus.svg" alt="Spotifast+ logo" width="88" height="88">
 </p>
 
 <h1 align="center">Spotifast+</h1>
 
-<p align="center"><strong>Spotify, native and fast.</strong><br>A lightweight music app for Linux, macOS, and Windows.</p>
+<p align="center"><strong>Spotifast, with extras.</strong> A personal build by Himari Sakamoto.<br>Spotify, native and fast, for Windows.</p>
 
 <p align="center">
-  <a href="https://spotifast.rocks/download/"><strong>Download</strong></a> ·
+  <a href="https://github.com/Claravallac/spotifast/releases"><strong>Download Spotifast+</strong></a> ·
+  <a href="#what-is-new-in-spotifast">What is new</a> ·
   <a href="https://spotifast.rocks/getting-started/">Getting started</a> ·
   <a href="https://spotifast.rocks/using-spotifast/">User guide</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
 <p align="center">
-  <a href="Cargo.toml"><img src="https://img.shields.io/badge/Built_with-Rust-1ed760" alt="Built with Rust"></a>
+  <a href="Cargo.toml"><img src="https://img.shields.io/badge/Built_with-Rust-a35cf0" alt="Built with Rust"></a>
   <a href="https://spotifast.rocks/download/"><img src="https://img.shields.io/badge/Linux_%C2%B7_macOS_%C2%B7_Windows-24292f" alt="Linux, macOS, and Windows"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-1ed760" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-a35cf0" alt="MIT license"></a>
 </p>
+
+## What is new in Spotifast+
+
+Spotifast+ is a personal fork of [Spotifast](https://github.com/crmne/spotifast)
+by [crmne](https://github.com/crmne), kept up by Himari Sakamoto. It is the
+same app with these changes, and a purple icon so you can tell them apart:
+
+- **A black start-up screen** with just the logo and a loading bar.
+- **An AMOLED theme**, and **Smart shuffle**, which mixes songs you may like
+  into the playlist you shuffle, also with Soloist.
+- **Lyrics translated under each line**, with a switch in the lyrics header.
+  The Edge browser's translator is asked first, then Google's.
+- **Copy lyrics** by dragging over the lines, a single line, from a line on,
+  or the whole song, with the copied lines lit.
+- **Media Player style visualisations** (Bars, Scope, Ambience, Battery and
+  Tunnel) in place of MilkDrop, in their own window, in the mini player or
+  behind full screen lyrics.
+- **A profile page** with your picture, top artists and songs, and playlists,
+  opened from the menu of your picture in the top bar.
+- **An add-to-playlist button** beside the heart in the player bar, and a
+  **clickable quality badge** to see and change the streaming quality.
+- **Spotifast+'s own title bar**, always on, on Windows and Linux.
+- **Fixed quality**: choosing a quality is no longer undone by Soloist's marker.
+- **Updates from this page**: the app looks for newer Spotifast+ builds here and
+  offers the release page. The official updater is off.
+
+### Download
+
+Every build is a pre-release on the
+[Releases page](https://github.com/Claravallac/spotifast/releases), with what
+changed since the one before. Download `spotifast.exe`, close Spotifast and
+run it in place of the old one. Only Windows builds are published. Your
+settings and sign-in carry over. The newest ten are kept.
+
+The rest of this page is Spotifast's own, as the original project wrote it.
+Parts of it, such as MilkDrop, the installers and the update channel, describe
+the original and do not apply to Spotifast+.
+
+---
 
 Spotifast is a Spotify client written in Rust with
 [egui](https://www.egui.rs) and [fastframe](https://fastframe.dev), the

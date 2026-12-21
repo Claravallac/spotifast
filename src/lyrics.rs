@@ -728,6 +728,12 @@ fn leading_stamp(text: &str) -> Option<(u32, usize)> {
 // ---- translation ------------------------------------------------------------
 
 const TRANSLATE_API: &str = "https://translate.googleapis.com/translate_a/single";
+/// The translator the Edge browser uses for pages: a short-lived token,
+/// then one text per line, so the answer needs no aligning.
+const EDGE_AUTH: &str = "https://edge.microsoft.com/translate/auth";
+const EDGE_API: &str = "https://api-edge.cognitive.microsofttranslator.com/translate";
+/// A request to it carries this many lines at most.
+const EDGE_LINES: usize = 400;
 /// A request carries this many lines at most, and about this many bytes.
 const TRANSLATE_LINES: usize = 200;
 const TRANSLATE_BYTES: usize = 4000;
@@ -746,9 +752,105 @@ pub fn translation_target(tag: &str) -> &str {
 
 /// Translates each of `lines` into `target`, keeping their order: the answer
 /// has exactly one entry per line, empty where the translator gave none.
-/// Uses the public endpoint behind the Google Translate web page, which
-/// needs no account. A song is a request or two, never one per line.
+/// Neither translator needs an account: the Edge browser's is asked first,
+/// and the endpoint behind the Google Translate web page, which turns busy
+/// when many ask at once, when that fails. A song is a request or two,
+/// never one per line.
 pub async fn translate(
+    http: &reqwest::Client,
+    lines: &[String],
+    target: &str,
+) -> Result<Vec<String>> {
+    match translate_edge(http, lines, target).await {
+        Ok(translated) => Ok(translated),
+        Err(error) => {
+            log::warn!("the Edge translator failed, trying Google's: {error:#}");
+            translate_google(http, lines, target).await
+        }
+    }
+}
+
+/// One token, then the lines in as few requests as the service takes.
+async fn translate_edge(
+    http: &reqwest::Client,
+    lines: &[String],
+    target: &str,
+) -> Result<Vec<String>> {
+    let response = tokio::time::timeout(Duration::from_secs(15), http.get(EDGE_AUTH).send())
+        .await
+        .context("the Edge translator did not respond in time")?
+        .map_err(reqwest::Error::without_url)
+        .context("could not reach the Edge translator")?;
+    if !response.status().is_success() {
+        anyhow::bail!(
+            "the Edge translator refused a token (HTTP {})",
+            response.status()
+        );
+    }
+    let token = response
+        .text()
+        .await
+        .map_err(reqwest::Error::without_url)
+        .context("the Edge translator's token was not read")?;
+    let code = match target {
+        "zh-CN" => "zh-Hans",
+        "zh-TW" => "zh-Hant",
+        other => other,
+    };
+    let mut translated = vec![String::new(); lines.len()];
+    // Blank lines stay blank and are not sent.
+    let wanted: Vec<usize> = (0..lines.len())
+        .filter(|&at| !lines[at].trim().is_empty())
+        .collect();
+    for chunk in wanted.chunks(EDGE_LINES) {
+        let body: Vec<serde_json::Value> = chunk
+            .iter()
+            .map(|&at| serde_json::json!({ "Text": lines[at].replace('\n', " ") }))
+            .collect();
+        let response = tokio::time::timeout(
+            Duration::from_secs(20),
+            http.post(EDGE_API)
+                .query(&[("api-version", "3.0"), ("to", code)])
+                .bearer_auth(&token)
+                .json(&body)
+                .send(),
+        )
+        .await
+        .context("the Edge translator did not respond in time")?
+        .map_err(reqwest::Error::without_url)
+        .context("could not reach the Edge translator")?;
+        if !response.status().is_success() {
+            anyhow::bail!(
+                "the Edge translator refused the request (HTTP {})",
+                response.status()
+            );
+        }
+        let answer: Vec<serde_json::Value> = response
+            .json()
+            .await
+            .map_err(reqwest::Error::without_url)
+            .context("the Edge translator's answer was not understood")?;
+        if answer.len() != chunk.len() {
+            anyhow::bail!(
+                "the Edge translator answered {} of {} lines",
+                answer.len(),
+                chunk.len()
+            );
+        }
+        for (&at, item) in chunk.iter().zip(&answer) {
+            let text = item
+                .get("translations")
+                .and_then(|list| list.get(0))
+                .and_then(|entry| entry.get("text"))
+                .and_then(|text| text.as_str())
+                .context("the Edge translator sent no translation")?;
+            translated[at] = text.trim().to_owned();
+        }
+    }
+    Ok(translated)
+}
+
+async fn translate_google(
     http: &reqwest::Client,
     lines: &[String],
     target: &str,
