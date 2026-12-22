@@ -781,16 +781,16 @@ pub fn play_glyph_offset(icon: Icon, icon_size: f32) -> Vec2 {
 /// disc with the play triangle, rasterised once per size by
 /// `util::app_icon_rgba` and drawn wherever the app shows its logo.
 pub fn logo(ui: &egui::Ui, center: egui::Pos2, diameter: f32) {
-    paint_mark(ui, center, diameter, false);
+    paint_mark(ui, center, diameter, false, Color32::WHITE);
 }
 
-/// The mark in white with the triangle cut out, as the corner of the sidebar
-/// shows it.
-pub fn logo_white(ui: &egui::Ui, center: egui::Pos2, diameter: f32) {
-    paint_mark(ui, center, diameter, true);
+/// The mark in one colour with the triangle cut out, as the corner of the
+/// sidebar shows it: the theme's text colour, so it is dark on a light theme.
+pub fn logo_white(ui: &egui::Ui, center: egui::Pos2, diameter: f32, color: Color32) {
+    paint_mark(ui, center, diameter, true, color);
 }
 
-fn paint_mark(ui: &egui::Ui, center: egui::Pos2, diameter: f32, white: bool) {
+fn paint_mark(ui: &egui::Ui, center: egui::Pos2, diameter: f32, white: bool, tint: Color32) {
     let ppp = ui.ctx().pixels_per_point();
     // The raster keeps two pixels of margin on each side of the disc.
     let pixels = (diameter * ppp).round() as usize + 4;
@@ -825,7 +825,7 @@ fn paint_mark(ui: &egui::Ui, center: egui::Pos2, diameter: f32, white: bool) {
         texture.id(),
         rect,
         egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
-        Color32::WHITE,
+        tint,
     );
 }
 
