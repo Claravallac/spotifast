@@ -226,6 +226,22 @@ pub fn tray_template_rgba(size: usize) -> Vec<u8> {
     rgba
 }
 
+/// The mark in white, with the play triangle punched out, for the dark
+/// backgrounds the logo sits on (the sidebar's corner).
+pub fn white_mark_rgba(size: usize) -> Vec<u8> {
+    let mut rgba = mark_rgba(size, false);
+    for pixel in rgba.as_chunks_mut::<4>().0 {
+        // Green is the disc and near-black the triangle: how green a pixel
+        // is says how much of the disc it keeps, so the edge stays smooth.
+        let disc = ((f32::from(pixel[1]) - 14.0) / (215.0 - 14.0)).clamp(0.0, 1.0);
+        pixel[3] = (f32::from(pixel[3]) * disc).round() as u8;
+        pixel[0] = 255;
+        pixel[1] = 255;
+        pixel[2] = 255;
+    }
+    rgba
+}
+
 /// The mark rasterised to pixels: the window icon, the trays and the logo
 /// drawn in the app (`theme::logo`) all use this one picture.
 ///
