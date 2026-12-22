@@ -1024,6 +1024,20 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
     let palette = app.palette;
     let page = app.page().clone();
     let locale = app.locale;
+    // The mark in the corner, white, like the logo in Spotify's own window.
+    let (corner, response) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::click());
+    theme::logo_white(
+        ui,
+        egui::pos2(corner.left() + 22.0, corner.center().y),
+        30.0,
+    );
+    if response.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    if response.clicked() {
+        app.actions.push(Action::Open(Page::Home));
+    }
     ui.add_space(4.0);
     if nav_row(
         ui,
