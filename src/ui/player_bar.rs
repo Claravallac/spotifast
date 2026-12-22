@@ -1325,8 +1325,21 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
 }
 
 fn stream_badge(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_right: f32) {
-    let Some(stream) = now.and_then(|now| app.soloist_stream(&now.uri)).cloned() else {
-        return;
+    let soloist = now.and_then(|now| app.soloist_stream(&now.uri)).cloned();
+    // Without Soloist a song on this device plays in the built-in player, as
+    // Spotify's Ogg Vorbis at the bitrate chosen in Settings (96, 160 or 320).
+    // That is all it reports, so the badge shows that choice.
+    let local = soloist.is_none() && matches!(app.target(), crate::app::Target::Local);
+    let stream = match (soloist, now) {
+        (Some(stream), _) => stream,
+        (None, Some(now)) if local => crate::soloist::quality::Stream {
+            uri: now.uri.clone(),
+            codec: "vorbis".into(),
+            bitrate: u32::from(app.settings.bitrate) * 1000,
+            sample_rate: 44_100,
+            ..Default::default()
+        },
+        _ => return,
     };
     let palette = app.palette;
     let locale = app.locale;
@@ -1354,11 +1367,23 @@ fn stream_badge(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, tran
     );
     painter.galley(rect.min + padding, galley, colour);
     let menu_id = egui::Id::unique(STREAM_MENU_ID);
-    let rows = stream_rows(locale, &stream, app.settings.soloist_normalize);
+    let normalize = if local {
+        app.settings.normalisation
+    } else {
+        app.settings.soloist_normalize
+    };
+    let rows = stream_rows(locale, &stream, normalize);
     let current = app.settings.soloist_quality;
     let choices = super::soloist::quality_choices(locale);
+    let bitrate = app.settings.bitrate;
+    let local_choices = [
+        (96u16, gettext(locale, "Normal · 96 kbps").into_owned()),
+        (160, gettext(locale, "High · 160 kbps").into_owned()),
+        (320, gettext(locale, "Very high · 320 kbps").into_owned()),
+    ];
     let heading = gettext(locale, "Audio quality").into_owned();
     let mut chosen = None;
+    let mut chosen_local = None;
     // A click on the badge shows what this song is playing as, and the
     // audio quality Soloist plays at, as Settings does.
     fastframe_ui::Menu::new()
@@ -1407,15 +1432,33 @@ fn stream_badge(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, tran
             });
             menu.separator();
             menu.label(heading.as_str());
-            for (level, label) in &choices {
-                let item = fastframe_ui::MenuItem::new(label.as_str()).checked(current == *level);
-                if menu.add(item).clicked() && current != *level {
-                    chosen = Some(*level);
+            if local {
+                for (kbps, label) in &local_choices {
+                    let item =
+                        fastframe_ui::MenuItem::new(label.as_str()).checked(bitrate == *kbps);
+                    if menu.add(item).clicked() && bitrate != *kbps {
+                        chosen_local = Some(*kbps);
+                    }
+                }
+            } else {
+                for (level, label) in &choices {
+                    let item =
+                        fastframe_ui::MenuItem::new(label.as_str()).checked(current == *level);
+                    if menu.add(item).clicked() && current != *level {
+                        chosen = Some(*level);
+                    }
                 }
             }
         });
     if let Some(level) = chosen {
         super::soloist::set_quality(app, level);
+    }
+    if let Some(kbps) = chosen_local {
+        // The built-in player reads its bitrate when it starts, so it
+        // restarts at once, as "Apply" does in Settings.
+        app.settings.bitrate = kbps;
+        app.actions.push(Action::SettingsChanged);
+        app.actions.push(Action::RestartEngine);
     }
     if !egui::Popup::is_id_open(ui.ctx(), menu_id) {
         response.on_hover_text(stream_detail(&rows));
