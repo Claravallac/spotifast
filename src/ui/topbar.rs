@@ -253,11 +253,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 }
                 ui.add_space(2.0);
             }
-            if !app.settings.sidebar_visible
-                && nav_button(ui, &palette, Icon::House, true, &gettext(locale, "Home")).clicked()
-            {
-                app.actions.push(Action::Open(Page::Home));
-            }
             if nav_button(
                 ui,
                 &palette,
@@ -281,6 +276,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 app.actions.push(Action::Forward);
             }
             ui.add_space(8.0);
+            // Home sits beside the search field, as in Spotify's own window.
+            if nav_button(ui, &palette, Icon::House, true, &gettext(locale, "Home")).clicked() {
+                app.actions.push(Action::Open(Page::Home));
+            }
 
             // The badges sit at the right end but grow with their text, so
             // measure them here, before the search field takes its share.
