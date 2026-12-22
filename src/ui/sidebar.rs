@@ -1039,7 +1039,7 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
     let (corner, response) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::click());
     let center = egui::pos2(corner.left() + 22.0, corner.center().y);
-    theme::logo_white(ui, center, 30.0);
+    theme::logo_white(ui, center, 30.0, palette.text);
     let fade = 1.0 - ((shown - NAME_HOLD) / NAME_FADE).clamp(0.0, 1.0);
     if fade > 0.0 {
         let [r, g, b] = crate::util::plus_purple();
