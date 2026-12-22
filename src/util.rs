@@ -229,17 +229,13 @@ pub fn tray_template_rgba(size: usize) -> Vec<u8> {
 /// The mark in white, with the play triangle punched out, for the dark
 /// backgrounds the logo sits on (the sidebar's corner).
 pub fn white_mark_rgba(size: usize) -> Vec<u8> {
-    let mut rgba = mark_rgba(size, false);
-    for pixel in rgba.as_chunks_mut::<4>().0 {
-        // Green is the disc and near-black the triangle: how green a pixel
-        // is says how much of the disc it keeps, so the edge stays smooth.
-        let disc = ((f32::from(pixel[1]) - 14.0) / (215.0 - 14.0)).clamp(0.0, 1.0);
-        pixel[3] = (f32::from(pixel[3]) * disc).round() as u8;
-        pixel[0] = 255;
-        pixel[1] = 255;
-        pixel[2] = 255;
-    }
-    rgba
+    mark_with(size, false, true)
+}
+
+/// The purple of a Spotifast+ mark, for the `+` beside the logo.
+pub fn plus_purple() -> [u8; 3] {
+    let [r, g, b] = purple([30.0, 215.0, 96.0]);
+    [r.round() as u8, g.round() as u8, b.round() as u8]
 }
 
 /// The mark rasterised to pixels: the window icon, the trays and the logo
@@ -318,6 +314,12 @@ fn purple(colour: [f32; 3]) -> [f32; 3] {
 /// set a little left of its box so it looks centred. `polished` adds the
 /// darker rim, the lit face and the bright edge between them.
 fn mark_rgba(size: usize, polished: bool) -> Vec<u8> {
+    mark_with(size, polished, false)
+}
+
+/// [`mark_rgba`], or with `white` the disc in white and the triangle left
+/// transparent.
+fn mark_with(size: usize, polished: bool, white: bool) -> Vec<u8> {
     const GREEN: [f32; 3] = [30.0, 215.0, 96.0];
     const INK: [f32; 3] = [11.0, 14.0, 12.0];
     let mut rgba = vec![0u8; size * size * 4];
@@ -364,7 +366,13 @@ fn mark_rgba(size: usize, polished: bool) -> Vec<u8> {
             }
             let triangle = triangle_distance((u, v), (49.2, 43.5), (49.2, 84.5), (86.1, 64.0));
             let glyph = ((5.0 - triangle) * unit + 0.5).clamp(0.0, 1.0);
-            colour = mix(colour, INK, glyph);
+            let mut coverage = coverage;
+            if white {
+                colour = [255.0; 3];
+                coverage *= 1.0 - glyph;
+            } else {
+                colour = mix(colour, INK, glyph);
+            }
             let index = (y * size + x) * 4;
             rgba[index] = colour[0].round() as u8;
             rgba[index + 1] = colour[1].round() as u8;
