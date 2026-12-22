@@ -987,7 +987,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 }
             });
             filtered_row(ui, &palette, &needle, &playback, &playback_rows[16], |ui| {
-                if widgets::switch(ui, &palette, &ab_repeat, &mut app.settings.ab_repeat).changed() {
+                if widgets::switch(ui, &palette, &ab_repeat, &mut app.settings.ab_repeat).changed()
+                {
                     changed = true;
                 }
             });
@@ -2547,12 +2548,14 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 let (logo, _) = ui.allocate_exact_size(Vec2::splat(40.0), egui::Sense::hover());
                 theme::logo(ui, logo.center(), 40.0);
                 ui.vertical(|ui| {
-                    theme::text(
-                        ui,
-                        format!("Spotifast+ {}", env!("CARGO_PKG_VERSION")),
-                        theme::semibold(15.0),
-                        palette.text,
-                    );
+                    // Names and numbers stay untranslated.
+                    let title = match crate::plus::build() {
+                        Some(build) => {
+                            format!("Spotifast+ {} (build {build})", env!("CARGO_PKG_VERSION"))
+                        }
+                        None => format!("Spotifast+ {}", env!("CARGO_PKG_VERSION")),
+                    };
+                    theme::text(ui, title, theme::semibold(15.0), palette.text);
                     theme::text(
                         ui,
                         built_with.as_ref(),
@@ -2595,8 +2598,76 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 {
                     app.actions.push(Action::ShowDialog(Dialog::Shortcuts));
                 }
-                if theme::soft_button(ui, &palette, Some(Icon::ExternalLink), &source_code, false)
-                    .clicked()
+            });
+            // A newer build found: install it from here, with the same
+            // progress and Cancel the update notice shows.
+            if let Some(release) = app.plus_update.clone().filter(|_| crate::plus::is_mod()) {
+                ui.add_space(12.0);
+                if app.plus_installing {
+                    super::dialogs::install_progress(app, ui);
+                } else {
+                    theme::text(
+                        ui,
+                        // Translators: {build} is a build number.
+                        gettext(locale, "Spotifast+ build {build} is available")
+                            .replace("{build}", &release.build.to_string()),
+                        theme::medium(14.0),
+                        palette.text,
+                    );
+                    ui.add_space(6.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::splat(8.0);
+                        let installable = cfg!(windows) && release.asset.is_some();
+                        if installable
+                            && theme::soft_button(
+                                ui,
+                                &palette,
+                                None,
+                                &gettext(locale, "Install now"),
+                                true,
+                            )
+                            .clicked()
+                        {
+                            app.actions.push(Action::InstallPlusUpdate(release.clone()));
+                        }
+                        if theme::soft_button(
+                            ui,
+                            &palette,
+                            Some(Icon::ExternalLink),
+                            &gettext(locale, "Open release page"),
+                            false,
+                        )
+                        .clicked()
+                        {
+                            app.actions.push(Action::OpenUrl(release.url.clone()));
+                        }
+                    });
+                    super::dialogs::install_error(app, ui);
+                }
+            }
+            // Credits and links on two quiet lines, not a button each.
+            ui.add_space(14.0);
+            if widgets::credit(ui, &palette, locale) {
+                app.actions
+                    .push(Action::OpenUrl(widgets::AUTHOR_URL.to_owned()));
+            }
+            ui.add_space(2.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                let quiet = |ui: &mut egui::Ui, text: &str| {
+                    theme::text(ui, text, theme::regular(13.0), palette.secondary);
+                };
+                // This fork's own line. Names stay untranslated.
+                quiet(ui, "Spotifast+ by ");
+                theme::text(ui, "Himari Sakamoto", theme::medium(13.0), palette.text);
+                quiet(ui, "  ·  ");
+                if theme::link(
+                    ui,
+                    source_code.as_ref(),
+                    theme::regular(13.0),
+                    palette.secondary,
+                )
+                .clicked()
                 {
                     let repository = if crate::plus::is_mod() {
                         format!("https://github.com/{}", crate::plus::REPO)
@@ -2605,30 +2676,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     };
                     ui.ctx().open_url(egui::OpenUrl::new_tab(repository));
                 }
+                quiet(ui, "  ·  ");
                 // fastframe is a name, so the label stays untranslated.
-                if theme::soft_button(ui, &palette, Some(Icon::ExternalLink), "fastframe", false)
-                    .clicked()
-                {
+                if theme::link(ui, "fastframe", theme::regular(13.0), palette.secondary).clicked() {
                     app.actions.push(Action::OpenUrl(FASTFRAME_URL.to_owned()));
                 }
-            });
-            ui.add_space(14.0);
-            if widgets::credit(ui, &palette, locale) {
-                app.actions
-                    .push(Action::OpenUrl(widgets::AUTHOR_URL.to_owned()));
-            }
-            // This fork's own line, under the original author's credit. Names
-            // stay untranslated.
-            ui.add_space(4.0);
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing.x = 0.0;
-                theme::text(
-                    ui,
-                    "Spotifast+ by ",
-                    theme::regular(13.0),
-                    palette.secondary,
-                );
-                theme::text(ui, "Himari Sakamoto", theme::medium(13.0), palette.text);
             });
         });
     }
