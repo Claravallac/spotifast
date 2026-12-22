@@ -62,6 +62,18 @@ pub fn progress() -> Option<f32> {
     (expected > 0).then(|| (DOWNLOADED.load(Relaxed) as f32 / expected as f32).clamp(0.0, 1.0))
 }
 
+/// Set to stop the download in progress.
+static CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// What a download stopped by [`cancel`] reports as its error.
+pub const CANCELLED: &str = "cancelled";
+
+/// Stops the download in progress, if any. Once the program is down and
+/// being put in place there is no stopping it.
+pub fn cancel() {
+    CANCEL.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// The name the build workflow gives the Windows program.
 const ASSET_NAME: &str = "spotifast.exe";
 
@@ -185,6 +197,7 @@ pub async fn install(http: &reqwest::Client, release: &Release) -> Result<()> {
         .as_ref()
         .context("this release has no program to install")?;
     let exe = std::env::current_exe().context("could not find this program")?;
+    CANCEL.store(false, std::sync::atomic::Ordering::Relaxed);
     let new = new_path(&exe);
     if let Err(error) = download(http, asset, &new).await {
         let _ = std::fs::remove_file(&new);
@@ -225,6 +238,10 @@ async fn download(http: &reqwest::Client, asset: &Asset, to: &std::path::Path) -
         .map_err(reqwest::Error::without_url)
         .context("the download was interrupted")?
     {
+        anyhow::ensure!(
+            !CANCEL.load(std::sync::atomic::Ordering::Relaxed),
+            CANCELLED
+        );
         if size == 0 && chunk.len() >= 2 {
             first.copy_from_slice(&chunk[..2]);
         }
