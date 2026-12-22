@@ -7,7 +7,7 @@ use crate::app::App;
 use crate::i18n::{Locale, gettext};
 use crate::model::{Action, Dialog, DragEntry, DragTrack, Loadable, Page};
 use crate::settings::{LIKED_SONGS_KEY, LibraryShelf as Filter, LibrarySort};
-use crate::theme::{self, Icon, Palette};
+use crate::theme::{self, Icon};
 
 const DEFAULT_ROW_HEIGHT: f32 = 60.0;
 const COMPACT_ROW_HEIGHT: f32 = 32.0;
@@ -380,9 +380,8 @@ fn sort_menu(app: &mut App, ui: &mut egui::Ui, shelf: Filter, selected: LibraryS
             Icon::ChevronDown.image(app.palette.text, 15.0),
             egui::RichText::new(label.as_ref()).font(theme::medium(13.0)),
         )
-        .wrap()
-        .fill(app.palette.surface)
-        .corner_radius(12)
+        .truncate()
+        .frame(false)
         .min_size(vec2(0.0, 28.0)),
     );
     fastframe_ui::Menu::new().show(&response, |ui| {
@@ -986,38 +985,6 @@ fn playlist_entry(
     }
 }
 
-fn nav_row(
-    ui: &mut egui::Ui,
-    palette: &Palette,
-    icon: Icon,
-    label: &str,
-    active: bool,
-) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
-    if ui.is_rect_visible(rect) {
-        let color = if active || response.hovered() {
-            palette.text
-        } else {
-            palette.secondary
-        };
-        let icon_rect =
-            Rect::from_center_size(pos2(rect.left() + 22.0, rect.center().y), Vec2::splat(22.0));
-        icon.image(color, 22.0).paint_at(ui, icon_rect);
-        ui.painter().text(
-            pos2(rect.left() + 46.0, rect.center().y),
-            egui::Align2::LEFT_CENTER,
-            label,
-            theme::bold(15.0),
-            color,
-        );
-    }
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), active, label)
-    });
-    theme::focus_ring(ui, &response);
-    response
-}
-
 /// How long the name stays beside the mark at start, and how long it takes to
 /// fade, in seconds.
 const NAME_HOLD: f32 = 4.0;
@@ -1027,7 +994,6 @@ const NAME_FADE: f32 = 0.8;
 /// Playlist ownership and text filters are applied before ordering and pin placement.
 fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
     let palette = app.palette;
-    let page = app.page().clone();
     let locale = app.locale;
     // The mark in the corner, white, like the logo in Spotify's own window.
     // At start the name sits beside it, then fades and leaves the mark alone.
@@ -1068,35 +1034,7 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
         app.actions.push(Action::Open(Page::Home));
     }
     ui.add_space(4.0);
-    if nav_row(
-        ui,
-        &palette,
-        Icon::House,
-        &gettext(locale, "Home"),
-        page == Page::Home,
-    )
-    .clicked()
-    {
-        app.actions.push(Action::Open(Page::Home));
-    }
-    if nav_row(
-        ui,
-        &palette,
-        Icon::Search,
-        &gettext(locale, "Search"),
-        page == Page::Search,
-    )
-    .clicked()
-    {
-        app.actions.push(Action::FocusSearch);
-    }
-    ui.add_space(10.0);
-    ui.painter().hline(
-        ui.max_rect().x_range().shrink(4.0),
-        ui.cursor().top(),
-        egui::Stroke::new(1.0, palette.outline),
-    );
-    ui.add_space(10.0);
+    ui.add_space(6.0);
 
     let filter_id = egui::Id::unique("sidebar-filter");
     let mut filter = ui
@@ -1157,23 +1095,6 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
                     add_uris: Vec::new(),
                 }));
             }
-            if theme::icon_button(
-                ui,
-                Icon::Search,
-                16.0,
-                palette.secondary,
-                palette.text,
-                &gettext(locale, "Search Your Library"),
-            )
-            .clicked()
-            {
-                show_search = !show_search;
-                if show_search {
-                    focus_search = true;
-                } else {
-                    app.library.filter.clear();
-                }
-            }
             // The buttons come first; the heading takes the space left,
             // a little smaller where a translation runs long, and gives way
             // to them in the narrowest sidebar, where the icon still names
@@ -1196,35 +1117,68 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
     });
     ui.add_space(6.0);
 
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-        for (value, label) in [
-            (Filter::Playlists, gettext(locale, "Playlists")),
-            (Filter::Albums, gettext(locale, "Albums")),
-            (Filter::Artists, gettext(locale, "Artists")),
-            (Filter::Podcasts, gettext(locale, "Podcasts")),
-        ] {
-            if theme::soft_button(ui, &palette, None, &label, filter == value).clicked() {
-                filter = value;
-            }
-        }
-    });
+    // One row of chips that scrolls sideways instead of wrapping, like the
+    // library of Spotify's own app.
+    egui::ScrollArea::horizontal()
+        .id_salt("sidebar-chips")
+        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = vec2(6.0, 0.0);
+                for (value, label) in [
+                    (Filter::Playlists, gettext(locale, "Playlists")),
+                    (Filter::Albums, gettext(locale, "Albums")),
+                    (Filter::Artists, gettext(locale, "Artists")),
+                    (Filter::Podcasts, gettext(locale, "Podcasts")),
+                ] {
+                    if theme::soft_button(ui, &palette, None, &label, filter == value).clicked() {
+                        filter = value;
+                    }
+                }
+                if filter == Filter::Playlists {
+                    // Translators: Library filter for playlists created by the signed-in user.
+                    let label = gettext(locale, "By You");
+                    let by_you = app.settings.library_by_you;
+                    let response = theme::soft_button(ui, &palette, None, &label, by_you);
+                    response.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::Role::Button,
+                            ui.is_enabled(),
+                            by_you,
+                            &*label,
+                        )
+                    });
+                    if response.clicked() {
+                        app.actions.push(Action::SetLibraryByYou(!by_you));
+                    }
+                }
+            });
+        });
     let sort = selected_sort(app, filter);
     ui.add_space(4.0);
-    ui.horizontal_wrapped(|ui| {
-        sort_menu(app, ui, filter, sort);
-        if filter == Filter::Playlists {
-            // Translators: Library filter for playlists created by the signed-in user.
-            let label = gettext(locale, "By You");
-            let by_you = app.settings.library_by_you;
-            let response = theme::soft_button(ui, &palette, None, &label, by_you);
-            response.widget_info(|| {
-                egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), by_you, &*label)
-            });
-            if response.clicked() {
-                app.actions.push(Action::SetLibraryByYou(!by_you));
+    // Search on the left, the order on the right, in one row.
+    ui.horizontal(|ui| {
+        if theme::icon_button(
+            ui,
+            Icon::Search,
+            16.0,
+            palette.secondary,
+            palette.text,
+            &gettext(locale, "Search Your Library"),
+        )
+        .clicked()
+        {
+            show_search = !show_search;
+            if show_search {
+                focus_search = true;
+            } else {
+                app.library.filter.clear();
             }
         }
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            sort_menu(app, ui, filter, sort);
+        });
     });
     ui.data_mut(|data| {
         data.insert_temp(filter_id, filter);
