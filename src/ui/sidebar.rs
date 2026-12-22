@@ -1018,6 +1018,11 @@ fn nav_row(
     response
 }
 
+/// How long the name stays beside the mark at start, and how long it takes to
+/// fade, in seconds.
+const NAME_HOLD: f32 = 4.0;
+const NAME_FADE: f32 = 0.8;
+
 /// Draw Library navigation, shelf controls, search, and the visible rows.
 /// Playlist ownership and text filters are applied before ordering and pin placement.
 fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
@@ -1025,13 +1030,37 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
     let page = app.page().clone();
     let locale = app.locale;
     // The mark in the corner, white, like the logo in Spotify's own window.
+    // At start the name sits beside it, then fades and leaves the mark alone.
+    static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    let shown = STARTED
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_secs_f32();
     let (corner, response) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::click());
-    theme::logo_white(
-        ui,
-        egui::pos2(corner.left() + 22.0, corner.center().y),
-        30.0,
-    );
+    let center = egui::pos2(corner.left() + 22.0, corner.center().y);
+    theme::logo_white(ui, center, 30.0);
+    let fade = 1.0 - ((shown - NAME_HOLD) / NAME_FADE).clamp(0.0, 1.0);
+    if fade > 0.0 {
+        let [r, g, b] = crate::util::plus_purple();
+        let mut x = center.x + 24.0;
+        let word = ui.painter().layout_no_wrap(
+            "Spotifast".to_owned(),
+            theme::bold(18.0),
+            palette.text.gamma_multiply(fade),
+        );
+        let plus = ui.painter().layout_no_wrap(
+            "+".to_owned(),
+            theme::bold(18.0),
+            egui::Color32::from_rgb(r, g, b).gamma_multiply(fade),
+        );
+        let top = corner.center().y - word.size().y / 2.0;
+        let width = word.size().x;
+        ui.painter().galley(egui::pos2(x, top), word, palette.text);
+        x += width;
+        ui.painter().galley(egui::pos2(x, top), plus, palette.text);
+        ui.ctx().request_repaint();
+    }
     if response.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
