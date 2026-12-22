@@ -781,18 +781,37 @@ pub fn play_glyph_offset(icon: Icon, icon_size: f32) -> Vec2 {
 /// disc with the play triangle, rasterised once per size by
 /// `util::app_icon_rgba` and drawn wherever the app shows its logo.
 pub fn logo(ui: &egui::Ui, center: egui::Pos2, diameter: f32) {
+    paint_mark(ui, center, diameter, false);
+}
+
+/// The mark in white with the triangle cut out, as the corner of the sidebar
+/// shows it.
+pub fn logo_white(ui: &egui::Ui, center: egui::Pos2, diameter: f32) {
+    paint_mark(ui, center, diameter, true);
+}
+
+fn paint_mark(ui: &egui::Ui, center: egui::Pos2, diameter: f32, white: bool) {
     let ppp = ui.ctx().pixels_per_point();
     // The raster keeps two pixels of margin on each side of the disc.
     let pixels = (diameter * ppp).round() as usize + 4;
-    let id = egui::Id::unique(("spotifast-logo", pixels));
+    let id = egui::Id::unique((
+        if white {
+            "spotifast-logo-white"
+        } else {
+            "spotifast-logo"
+        },
+        pixels,
+    ));
     let texture = ui
         .ctx()
         .data(|data| data.get_temp::<egui::TextureHandle>(id))
         .unwrap_or_else(|| {
-            let image = egui::ColorImage::from_rgba_unmultiplied(
-                [pixels, pixels],
-                &crate::util::app_icon_rgba(pixels),
-            );
+            let rgba = if white {
+                crate::util::white_mark_rgba(pixels)
+            } else {
+                crate::util::app_icon_rgba(pixels)
+            };
+            let image = egui::ColorImage::from_rgba_unmultiplied([pixels, pixels], &rgba);
             let texture =
                 ui.ctx()
                     .load_texture("spotifast-logo", image, egui::TextureOptions::LINEAR);
