@@ -4481,3 +4481,47 @@ msgstr "Build {build} is out, and you have build {current}."
 
 msgid "Suggested"
 msgstr "Suggested"
+
+#: src/ui/jam.rs:1
+msgid "Jam"
+msgstr ""
+
+#: src/ui/jam.rs:1
+msgid "Listen together with friends. Everyone in a Jam can add songs and control what plays."
+msgstr ""
+
+#: src/ui/jam.rs:1
+msgid "Start a Jam"
+msgstr ""
+
+#: src/ui/jam.rs:1
+msgid "Join a Jam"
+msgstr ""
+
+#: src/ui/jam.rs:1
+msgid "Paste the invitation link"
+msgstr ""
+
+#: src/ui/jam.rs:1
+msgid "Join"
+msgstr ""
+
+#: src/ui/jam.rs:1
+msgid "Invitation link"
+msgstr ""
+
+#: src/ui/jam.rs:1
+msgid "In this Jam"
+msgstr ""
+
+#: src/ui/jam.rs:1
+msgid "you"
+msgstr ""
+
+#: src/ui/jam.rs:1
+msgid "End the Jam"
+msgstr ""
+
+#: src/ui/jam.rs:1
+msgid "Leave the Jam"
+msgstr ""

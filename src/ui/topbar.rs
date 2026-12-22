@@ -513,6 +513,14 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                         if super::widgets::menu_item(
                             ui,
                             &palette,
+                            Some(Icon::Headphones),
+                            &gettext(locale, "Jam"),
+                        ) {
+                            super::jam::open(&response.ctx);
+                        }
+                        if super::widgets::menu_item(
+                            ui,
+                            &palette,
                             Some(Icon::Settings),
                             &gettext(locale, "Settings"),
                         ) {

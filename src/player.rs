@@ -621,6 +621,8 @@ impl Engine {
             player.set_session(session.clone());
         }
 
+        crate::jam::attach(&session);
+
         // Subscribed before the Spirc task starts the dealer, while its
         // builder still takes subscriptions. Without it the interface still
         // polls; it only learns of other devices' changes later.

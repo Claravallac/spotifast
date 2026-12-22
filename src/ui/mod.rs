@@ -8,6 +8,7 @@ pub(crate) mod devices;
 mod dialogs;
 pub(crate) mod friends;
 pub mod home;
+pub mod jam;
 mod keys;
 pub mod library;
 mod line;
@@ -117,6 +118,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     devices::popup(app, ctx);
     dialogs::show(app, ctx);
     update::show(app, ctx);
+    jam::show(app, ctx);
     #[cfg(not(feature = "milkdrop"))]
     visual::window(app, ctx);
     widgets::drag_ghost(ctx, &app.palette, app.locale);

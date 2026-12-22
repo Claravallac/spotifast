@@ -4468,3 +4468,47 @@ msgstr "A build {build} saiu, e tens a build {current}."
 
 msgid "Suggested"
 msgstr "Sugerida"
+
+#: src/ui/jam.rs:1
+msgid "Jam"
+msgstr "Jam"
+
+#: src/ui/jam.rs:1
+msgid "Listen together with friends. Everyone in a Jam can add songs and control what plays."
+msgstr "Ouçam juntos com amigos. Todos na Jam podem adicionar músicas e controlar o que toca."
+
+#: src/ui/jam.rs:1
+msgid "Start a Jam"
+msgstr "Iniciar uma Jam"
+
+#: src/ui/jam.rs:1
+msgid "Join a Jam"
+msgstr "Entrar em uma Jam"
+
+#: src/ui/jam.rs:1
+msgid "Paste the invitation link"
+msgstr "Cole o link do convite"
+
+#: src/ui/jam.rs:1
+msgid "Join"
+msgstr "Entrar"
+
+#: src/ui/jam.rs:1
+msgid "Invitation link"
+msgstr "Link do convite"
+
+#: src/ui/jam.rs:1
+msgid "In this Jam"
+msgstr "Nesta Jam"
+
+#: src/ui/jam.rs:1
+msgid "you"
+msgstr "você"
+
+#: src/ui/jam.rs:1
+msgid "End the Jam"
+msgstr "Encerrar a Jam"
+
+#: src/ui/jam.rs:1
+msgid "Leave the Jam"
+msgstr "Sair da Jam"
