@@ -74,13 +74,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                             .replace("{build}", &release.build.to_string())
                             .replace("{current}", &current.to_string()),
                     ).font(theme::regular(14.0)).color(palette.secondary)).wrap());
-                    if let Some(error) = app.plus_install_error.clone() {
-                        ui.add_space(8.0);
-                        ui.add(egui::Label::new(egui::RichText::new(
-                            // Translators: {error} says what went wrong.
-                            gettext(locale, "Couldn't install the update: {error}").replace("{error}", &error),
-                        ).font(theme::regular(13.0)).color(palette.text)).wrap());
-                    }
+                    install_error(app, ui);
                     if !release.notes.is_empty() {
                         ui.add_space(10.0);
                         egui::ScrollArea::vertical().max_height(200.0).auto_shrink([false, true]).show(ui, |ui| {
@@ -90,17 +84,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                     }
                     ui.add_space(20.0);
                     if app.plus_installing {
-                        let progress = crate::plus::progress();
-                        let label = match progress {
-                            Some(done) => format!("{} {}%", gettext(locale, "Downloading the update…"), (done * 100.0) as u32),
-                            None => gettext(locale, "Downloading the update…").into_owned(),
-                        };
-                        theme::text(ui, label, theme::regular(14.0), palette.secondary);
-                        if let Some(done) = progress {
-                            ui.add_space(8.0);
-                            ui.add(egui::ProgressBar::new(done).fill(palette.accent).desired_height(6.0));
-                        }
-                        ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+                        install_progress(app, ui);
                     } else {
                         buttons(ui, |ui| {
                             if installable
@@ -689,6 +673,61 @@ fn edit_playlist(app: &mut App, ui: &mut egui::Ui) {
             }
         }
     });
+}
+
+/// Why the last install failed, unless the person stopped it.
+pub(super) fn install_error(app: &App, ui: &mut egui::Ui) {
+    let Some(error) = app.plus_install_error.as_deref() else {
+        return;
+    };
+    if error == crate::plus::CANCELLED {
+        return;
+    }
+    let palette = app.palette;
+    ui.add_space(8.0);
+    ui.add(
+        egui::Label::new(
+            egui::RichText::new(
+                // Translators: {error} says what went wrong.
+                gettext(app.locale, "Couldn't install the update: {error}")
+                    .replace("{error}", error),
+            )
+            .font(theme::regular(13.0))
+            .color(palette.text),
+        )
+        .wrap(),
+    );
+}
+
+/// The download of a Spotifast+ build: how far it has come, a bar, and a
+/// button to stop it. Drawn in the update notice and in About.
+pub(super) fn install_progress(app: &mut App, ui: &mut egui::Ui) {
+    let palette = app.palette;
+    let locale = app.locale;
+    let progress = crate::plus::progress();
+    let label = match progress {
+        Some(done) => format!(
+            "{} {}%",
+            gettext(locale, "Downloading the update…"),
+            (done * 100.0) as u32
+        ),
+        None => gettext(locale, "Downloading the update…").into_owned(),
+    };
+    theme::text(ui, label, theme::regular(14.0), palette.secondary);
+    if let Some(done) = progress {
+        ui.add_space(8.0);
+        ui.add(
+            egui::ProgressBar::new(done)
+                .fill(palette.accent)
+                .desired_height(6.0),
+        );
+    }
+    ui.add_space(10.0);
+    if theme::soft_button(ui, &palette, None, &gettext(locale, "Cancel"), false).clicked() {
+        crate::plus::cancel();
+    }
+    ui.ctx()
+        .request_repaint_after(std::time::Duration::from_millis(250));
 }
 
 #[cfg(test)]
