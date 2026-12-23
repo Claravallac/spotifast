@@ -1216,6 +1216,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let theme_title = gettext(locale, "Theme");
     let theme_guide = gettext(locale, "How to make a theme");
     let themes_folder = gettext(locale, "Open themes folder");
+    let more_themes = gettext(locale, "More themes");
     let accent_from_art = gettext(locale, "Colour from album art");
     let sidebar_compact = gettext(locale, "Compact library sidebar");
     let tracklist_compact = gettext(locale, "Compact track list");
@@ -1341,6 +1342,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         ),
         pair_row(fastframe_theme::Base::Light),
         pair_row(fastframe_theme::Base::Dark),
+        RowText::new(
+            more_themes.clone(),
+            gettext(
+                locale,
+                "Open the themes folder to add, edit or remove palettes, or see how to make your own.",
+            ),
+        ),
     ];
     for index in [8, 9, 10] {
         appearance_rows[index].available &= visualizers;
@@ -1348,37 +1356,49 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     if section_matches(&needle, &appearance, &appearance_rows) {
         any_visible = true;
         section(ui, &palette, &appearance, |ui| {
-            // Wide enough for the theme's two buttons side by side.
-            let theme_buttons_width = theme::soft_button_width(ui, &theme_guide)
-                + theme::soft_button_width(ui, &themes_folder)
-                + 6.0;
-            filtered_row_sized(
+            filtered_row(
                 ui,
                 &palette,
                 &needle,
                 &appearance,
                 &appearance_rows[0],
-                theme_buttons_width,
                 |ui| {
                     ui.with_layout(Layout::top_down(Align::Max), |ui| {
-                        let selected = app
-                            .settings
-                            .custom_theme
-                            .as_deref()
-                            .map(|filename| fastframe_theme::display_name(filename).into())
-                            .unwrap_or_else(|| app.settings.theme.label(locale));
+                        let selected: String = match app.settings.custom_theme.as_deref() {
+                            Some(filename) => friendly_theme_name(filename),
+                            None => app.settings.theme.label(locale).into_owned(),
+                        };
+                        let tag_dark = pgettext(locale, "theme", "Dark").into_owned();
+                        let tag_light = pgettext(locale, "theme", "Light").into_owned();
                         let response = egui::ComboBox::from_id_salt("appearance_theme")
-                            .selected_text(selected.as_ref())
-                            .width(200.0_f32.min(ui.available_width()))
+                            .selected_text(selected.as_str())
+                            .width(240.0_f32.min(ui.available_width()))
                             .show_ui(ui, |ui| {
                                 for choice in ThemeChoice::ALL {
-                                    if ui
-                                        .selectable_label(
-                                            app.settings.custom_theme.is_none()
-                                                && app.settings.theme == choice,
-                                            choice.label(locale).as_ref(),
-                                        )
-                                        .clicked()
+                                    let swatch = match choice {
+                                        ThemeChoice::Light => Some(Palette::light()),
+                                        ThemeChoice::Dark => Some(Palette::dark()),
+                                        ThemeChoice::Amoled => Some(Palette::amoled()),
+                                        ThemeChoice::System => None,
+                                    };
+                                    let tag = swatch.as_ref().map(|p| {
+                                        if p.dark {
+                                            tag_dark.as_str()
+                                        } else {
+                                            tag_light.as_str()
+                                        }
+                                    });
+                                    let on = app.settings.custom_theme.is_none()
+                                        && app.settings.theme == choice;
+                                    if theme_item(
+                                        ui,
+                                        &palette,
+                                        on,
+                                        swatch.as_ref(),
+                                        choice.label(locale).as_ref(),
+                                        tag,
+                                    )
+                                    .clicked()
                                     {
                                         app.actions.push(Action::SetTheme(choice));
                                     }
@@ -1387,13 +1407,22 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                                     ui.separator();
                                 }
                                 for theme in app.custom_themes.picker_themes() {
-                                    if ui
-                                        .selectable_label(
-                                            app.settings.custom_theme.as_deref()
-                                                == Some(theme.filename.as_str()),
-                                            fastframe_theme::display_name(&theme.filename),
-                                        )
-                                        .clicked()
+                                    let tag = if theme.palette.dark {
+                                        tag_dark.as_str()
+                                    } else {
+                                        tag_light.as_str()
+                                    };
+                                    let on = app.settings.custom_theme.as_deref()
+                                        == Some(theme.filename.as_str());
+                                    if theme_item(
+                                        ui,
+                                        &palette,
+                                        on,
+                                        Some(&theme.palette),
+                                        &friendly_theme_name(&theme.filename),
+                                        Some(tag),
+                                    )
+                                    .clicked()
                                     {
                                         app.actions
                                             .push(Action::SetCustomTheme(theme.filename.clone()));
@@ -1406,19 +1435,27 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                                 ui.is_enabled(),
                                 theme_title.as_ref(),
                             );
-                            info.current_text_value = Some(selected.to_string());
+                            info.current_text_value = Some(selected.clone());
                             info
                         });
-                        // The guide to writing a theme sits beside the folder
-                        // it goes in, and above it when both do not fit.
-                        let (guide, folder) = (&theme_guide, &themes_folder);
-                        let gap = 6.0;
+                    });
+                },
+            );
+            let (guide, folder) = (&theme_guide, &themes_folder);
+            let more_width =
+                theme::soft_button_width(ui, guide) + theme::soft_button_width(ui, folder) + 8.0;
+            ui.add_space(6.0);
+            filtered_row_sized(
+                ui,
+                &palette,
+                &needle,
+                &appearance,
+                &appearance_rows[13],
+                more_width,
+                |ui| {
+                    ui.with_layout(Layout::top_down(Align::Max), |ui| {
+                        let gap = 8.0;
                         let mut buttons = |ui: &mut egui::Ui| {
-                            if theme::soft_button(ui, &palette, Some(Icon::Globe), guide, false)
-                                .clicked()
-                            {
-                                app.actions.push(Action::OpenUrl(THEMES_GUIDE_URL.into()));
-                            }
                             if theme::soft_button(
                                 ui,
                                 &palette,
@@ -1430,11 +1467,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                             {
                                 app.actions.push(Action::OpenThemesFolder);
                             }
+                            if theme::soft_button(ui, &palette, Some(Icon::Globe), guide, false)
+                                .clicked()
+                            {
+                                app.actions.push(Action::OpenUrl(THEMES_GUIDE_URL.into()));
+                            }
                         };
-                        let both = theme::soft_button_width(ui, guide)
-                            + theme::soft_button_width(ui, folder)
-                            + gap;
-                        if ui.available_width() >= both {
+                        if ui.available_width() >= more_width {
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = gap;
                                 buttons(ui);
@@ -1446,6 +1485,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     });
                 },
             );
+            ui.add_space(6.0);
             for (row, base) in [
                 (&appearance_rows[11], fastframe_theme::Base::Light),
                 (&appearance_rows[12], fastframe_theme::Base::Dark),
@@ -3359,4 +3399,111 @@ mod tests {
         });
         output.textures_delta.clear();
     }
+}
+
+/// Names for the palettes that ship with Spotifast and its presets, so the
+/// picker reads "Catppuccin Mocha" rather than a bare file name.
+fn friendly_theme_name(filename: &str) -> String {
+    let stem = fastframe_theme::display_name(filename);
+    match stem {
+        "Catppuccin" => "Catppuccin Mocha".into(),
+        "Catppuccin Frappe" => "Catppuccin Frappé".into(),
+        "Catppuccin Latte" | "Catppuccin Macchiato" => stem.into(),
+        "Alucard" => "Alucard (Dracula Light)".into(),
+        "Ristretto" => "Monokai Ristretto".into(),
+        "Rose Pine" => "Rosé Pine".into(),
+        "Rose Pine Moon" => "Rosé Pine Moon".into(),
+        "Rose Pine Dawn" => "Rosé Pine Dawn".into(),
+        other => other.replace(['_', '-'], " "),
+    }
+}
+
+/// One picker entry: a small colour preview, the name, and a Dark/Light tag.
+fn theme_item(
+    ui: &mut egui::Ui,
+    palette: &Palette,
+    selected: bool,
+    swatch: Option<&Palette>,
+    name: &str,
+    tag: Option<&str>,
+) -> egui::Response {
+    let width = ui.available_width().max(230.0);
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 30.0), egui::Sense::click());
+    if ui.is_rect_visible(rect) {
+        let painter = ui.painter();
+        if selected {
+            painter.rect_filled(rect, CornerRadius::same(6), palette.surface_active);
+        } else if response.hovered() {
+            painter.rect_filled(rect, CornerRadius::same(6), palette.surface_hover);
+        }
+        let sw = egui::Rect::from_min_size(
+            rect.left_center() + egui::vec2(8.0, -9.0),
+            egui::vec2(44.0, 18.0),
+        );
+        match swatch {
+            Some(p) => {
+                painter.rect_filled(sw, CornerRadius::same(5), p.window);
+                painter.rect_stroke(
+                    sw,
+                    5.0,
+                    egui::Stroke::new(1.0, palette.outline),
+                    egui::StrokeKind::Inside,
+                );
+                let dot = |x: f32, color: egui::Color32| {
+                    painter.circle_filled(sw.left_center() + egui::vec2(x, 0.0), 4.5, color);
+                };
+                dot(10.0, p.surface_active);
+                dot(22.0, p.text);
+                dot(34.0, p.accent);
+            }
+            None => {
+                let (l, r) = (Palette::light(), Palette::dark());
+                let mid = sw.center().x;
+                painter.rect_filled(
+                    egui::Rect::from_min_max(sw.min, egui::pos2(mid, sw.max.y)),
+                    CornerRadius {
+                        nw: 5,
+                        sw: 5,
+                        ne: 0,
+                        se: 0,
+                    },
+                    l.window,
+                );
+                painter.rect_filled(
+                    egui::Rect::from_min_max(egui::pos2(mid, sw.min.y), sw.max),
+                    CornerRadius {
+                        nw: 0,
+                        sw: 0,
+                        ne: 5,
+                        se: 5,
+                    },
+                    r.window,
+                );
+                painter.rect_stroke(
+                    sw,
+                    5.0,
+                    egui::Stroke::new(1.0, palette.outline),
+                    egui::StrokeKind::Inside,
+                );
+            }
+        }
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        painter.text(
+            rect.left_center() + egui::vec2(62.0, 0.0),
+            egui::Align2::LEFT_CENTER,
+            name,
+            font.clone(),
+            palette.text,
+        );
+        if let Some(tag) = tag {
+            painter.text(
+                rect.right_center() - egui::vec2(10.0, 0.0),
+                egui::Align2::RIGHT_CENTER,
+                tag,
+                egui::FontId::proportional(font.size - 2.0),
+                palette.dim,
+            );
+        }
+    }
+    response
 }
