@@ -1122,39 +1122,19 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
     // When the chips do not all fit, an arrow at each end scrolls them; the
     // slots are kept while they overflow, so the row does not jump.
     let chips_id = egui::Id::new("sidebar-chips-state");
-    let (content_width, offset) = ui
+    let (content_width, _offset) = ui
         .data(|data| data.get_temp::<(f32, f32)>(chips_id))
         .unwrap_or((0.0, 0.0));
     let jump_id = egui::Id::new("sidebar-chips-jump");
     let jump = ui.data_mut(|data| data.remove_temp::<f32>(jump_id));
     let total = ui.available_width();
     let overflow = content_width > total + 0.5;
-    let slot = if overflow { 26.0 } else { 0.0 };
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 2.0;
-        let room = (total - 2.0 * slot - 4.0).max(0.0);
+    // The row always takes exactly the sidebar's width: the arrows float over
+    // its ends, so showing them never widens or reflows anything.
+    let (row, _) = ui.allocate_exact_size(vec2(total, 30.0), Sense::hover());
+    {
+        let room = total;
         let step = (room * 0.7).max(60.0);
-        if overflow {
-            let (rect, _) = ui.allocate_exact_size(vec2(slot, 28.0), Sense::hover());
-            if offset > 1.0
-                && ui
-                    .put(rect, |ui: &mut egui::Ui| {
-                        theme::icon_button(
-                            ui,
-                            Icon::ChevronLeft,
-                            16.0,
-                            palette.secondary,
-                            palette.text,
-                            &gettext(locale, "Scroll left"),
-                        )
-                    })
-                    .clicked()
-            {
-                let target = (offset - step).max(0.0);
-                ui.data_mut(|data| data.insert_temp(jump_id, target));
-                ui.ctx().request_repaint();
-            }
-        }
         let mut area = egui::ScrollArea::horizontal()
             .id_salt("sidebar-chips")
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
@@ -1164,7 +1144,7 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
             area = area.horizontal_scroll_offset(target);
         }
         let output = ui
-            .allocate_ui(vec2(room, 30.0), |ui| {
+            .scope_builder(egui::UiBuilder::new().max_rect(row), |ui| {
                 area.show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = vec2(6.0, 0.0);
@@ -1204,29 +1184,64 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
         let content = output.content_size.x;
         let seen = output.state.offset().x;
         ui.data_mut(|data| data.insert_temp(chips_id, (content, seen)));
-        if overflow {
-            let (rect, _) = ui.allocate_exact_size(vec2(slot, 28.0), Sense::hover());
-            let more = seen + output.inner_rect.width() < content - 1.0;
-            if more
-                && ui
-                    .put(rect, |ui: &mut egui::Ui| {
-                        theme::icon_button(
-                            ui,
-                            Icon::ChevronRight,
-                            16.0,
-                            palette.secondary,
-                            palette.text,
-                            &gettext(locale, "Scroll right"),
-                        )
-                    })
-                    .clicked()
+        let arrow = |side: f32| {
+            egui::Rect::from_center_size(
+                egui::pos2(
+                    if side < 0.0 {
+                        row.left() + 13.0
+                    } else {
+                        row.right() - 13.0
+                    },
+                    row.center().y,
+                ),
+                vec2(24.0, 24.0),
+            )
+        };
+        if overflow && seen > 1.0 {
+            let rect = arrow(-1.0);
+            ui.painter()
+                .circle_filled(rect.center(), 12.0, palette.surface_active);
+            if ui
+                .put(rect, |ui: &mut egui::Ui| {
+                    theme::icon_button(
+                        ui,
+                        Icon::ChevronLeft,
+                        16.0,
+                        palette.text,
+                        palette.text,
+                        &gettext(locale, "Scroll left"),
+                    )
+                })
+                .clicked()
+            {
+                let target = (seen - step).max(0.0);
+                ui.data_mut(|data| data.insert_temp(jump_id, target));
+                ui.ctx().request_repaint();
+            }
+        }
+        if overflow && seen + output.inner_rect.width() < content - 1.0 {
+            let rect = arrow(1.0);
+            ui.painter()
+                .circle_filled(rect.center(), 12.0, palette.surface_active);
+            if ui
+                .put(rect, |ui: &mut egui::Ui| {
+                    theme::icon_button(
+                        ui,
+                        Icon::ChevronRight,
+                        16.0,
+                        palette.text,
+                        palette.text,
+                        &gettext(locale, "Scroll right"),
+                    )
+                })
+                .clicked()
             {
                 let target = (seen + step).min((content - output.inner_rect.width()).max(0.0));
                 ui.data_mut(|data| data.insert_temp(jump_id, target));
                 ui.ctx().request_repaint();
             }
         }
-    });
+    }
     let sort = selected_sort(app, filter);
     ui.add_space(4.0);
     // Search on the left, the order on the right, in one row.
