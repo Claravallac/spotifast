@@ -556,6 +556,8 @@ pub(crate) fn run() -> eframe::Result<()> {
     if guarded {
         app.remember_newest_run();
         app.enable_desktop_themes();
+        // Spotifast+ palettes go in before the folder is first read.
+        let _ = spotifast::extra_themes::install(&app.dirs.config.join("themes"));
     }
     #[cfg(feature = "demo")]
     let load_themes = guarded || cli.demo_data.is_some();
