@@ -1202,7 +1202,7 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
             })
             .inner;
         let content = output.content_size.x;
-        let seen = output.state.offset.x;
+        let seen = output.state.offset().x;
         ui.data_mut(|data| data.insert_temp(chips_id, (content, seen)));
         if overflow {
             let (rect, _) = ui.allocate_exact_size(vec2(slot, 28.0), Sense::hover());
