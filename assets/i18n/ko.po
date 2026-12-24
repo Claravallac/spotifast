@@ -4426,3 +4426,19 @@ msgstr ""
 #: src/ui/jam.rs:1
 msgid "Leave the Jam"
 msgstr ""
+
+#: src/ui/settings.rs
+msgid "Scroll left"
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "Scroll right"
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "More themes"
+msgstr ""
+
+#: src/ui/settings.rs
+msgid "Open the themes folder to add, edit or remove palettes, or see how to make your own."
+msgstr ""

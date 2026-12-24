@@ -4518,3 +4518,19 @@ msgstr "Encerrar a Jam"
 #: src/ui/jam.rs:1
 msgid "Leave the Jam"
 msgstr "Sair da Jam"
+
+#: src/ui/settings.rs
+msgid "Scroll left"
+msgstr "Rolar para a esquerda"
+
+#: src/ui/settings.rs
+msgid "Scroll right"
+msgstr "Rolar para a direita"
+
+#: src/ui/settings.rs
+msgid "More themes"
+msgstr "Mais temas"
+
+#: src/ui/settings.rs
+msgid "Open the themes folder to add, edit or remove palettes, or see how to make your own."
+msgstr "Abra a pasta de temas para adicionar, editar ou remover paletas, ou veja como criar a sua."
