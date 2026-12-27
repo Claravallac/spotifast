@@ -738,7 +738,7 @@ const EDGE_LINES: usize = 400;
 const TRANSLATE_LINES: usize = 200;
 const TRANSLATE_BYTES: usize = 4000;
 /// How many times a busy translator is asked again, and the first wait.
-const TRANSLATE_RETRIES: usize = 2;
+const TRANSLATE_RETRIES: usize = 4;
 const TRANSLATE_FIRST_WAIT: Duration = Duration::from_secs(3);
 
 /// The language code the translator knows for one of the app's locale tags.
@@ -795,12 +795,30 @@ async fn translate_uncached(
     lines: &[String],
     target: &str,
 ) -> Result<Vec<String>> {
-    match translate_edge(http, lines, target).await {
-        Ok(translated) => Ok(translated),
-        Err(error) => {
-            log::warn!("the Edge translator failed, trying Google's: {error:#}");
-            translate_google(http, lines, target).await
+    // The Edge translator is asked up to three times, with a short wait:
+    // a refused token or a busy moment often passes by itself.
+    let mut edge_error = None;
+    for attempt in 0..3u64 {
+        if attempt > 0 {
+            tokio::time::sleep(Duration::from_secs(2 * attempt)).await;
         }
+        match translate_edge(http, lines, target).await {
+            Ok(translated) => return Ok(translated),
+            Err(error) => {
+                log::warn!(
+                    "the Edge translator failed (try {}): {error:#}",
+                    attempt + 1
+                );
+                edge_error = Some(error);
+            }
+        }
+    }
+    match translate_google(http, lines, target).await {
+        Ok(translated) => Ok(translated),
+        Err(error) => match edge_error {
+            Some(edge) => Err(error.context(format!("Edge: {edge:#}"))),
+            None => Err(error),
+        },
     }
 }
 
