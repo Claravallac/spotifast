@@ -471,6 +471,9 @@ pub struct Settings {
     /// Each lyric line has its translation under it, in the app's language.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lyrics_translation: bool,
+    /// Keep finished translations on disk, so a song translated once is not
+    /// translated again.
+    pub lyrics_translation_cache: bool,
     /// The MilkDrop window's size in logical points, when not full-screen.
     pub milkdrop_size: [f32; 2],
     /// Which proxy to use. Older files without this field stay on `system`.
@@ -610,6 +613,7 @@ impl Default for Settings {
             lyrics_visual: None,
             visual_style: crate::wmpvis::Style::default(),
             lyrics_translation: false,
+            lyrics_translation_cache: true,
             milkdrop_size: crate::milkdrop::DEFAULT_SIZE,
             proxy_mode: ProxyMode::System,
             proxy: String::new(),
