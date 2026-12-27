@@ -761,6 +761,40 @@ pub async fn translate(
     lines: &[String],
     target: &str,
 ) -> Result<Vec<String>> {
+    translate_cached(http, lines, target, None).await
+}
+
+/// [`translate`], keeping the answer in `cache_dir` when given: a song that
+/// was translated before, into the same language, is read back from disk
+/// without asking a translator again. Only a complete translation is kept
+/// (every line that has text has its translation), so a partial answer is
+/// asked for again next time.
+pub async fn translate_cached(
+    http: &reqwest::Client,
+    lines: &[String],
+    target: &str,
+    cache_dir: Option<&Path>,
+) -> Result<Vec<String>> {
+    let path = cache_dir.map(|dir| dir.join(translation_cache_name(lines, target)));
+    if let Some(path) = &path
+        && let Some(saved) = read_translation_cache(path, lines.len())
+    {
+        return Ok(saved);
+    }
+    let translated = translate_uncached(http, lines, target).await?;
+    if let Some(path) = &path
+        && translation_complete(lines, &translated)
+    {
+        write_translation_cache(path, &translated);
+    }
+    Ok(translated)
+}
+
+async fn translate_uncached(
+    http: &reqwest::Client,
+    lines: &[String],
+    target: &str,
+) -> Result<Vec<String>> {
     match translate_edge(http, lines, target).await {
         Ok(translated) => Ok(translated),
         Err(error) => {
@@ -989,6 +1023,45 @@ fn cache_key(query: &Query) -> String {
     digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
+/// The file a translation is kept in: the language and the exact lines.
+fn translation_cache_name(lines: &[String], target: &str) -> String {
+    let mut digest = Sha1::new();
+    digest.update(target.as_bytes());
+    for line in lines {
+        digest.update([0u8]);
+        digest.update(line.as_bytes());
+    }
+    let hex: String = digest
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    format!("translation-{hex}.json")
+}
+
+fn translation_complete(lines: &[String], translated: &[String]) -> bool {
+    translated.len() == lines.len()
+        && lines
+            .iter()
+            .zip(translated)
+            .all(|(line, done)| line.trim().is_empty() || !done.trim().is_empty())
+}
+
+fn read_translation_cache(path: &Path, expected: usize) -> Option<Vec<String>> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let saved: Vec<String> = serde_json::from_str(&text).ok()?;
+    (saved.len() == expected).then_some(saved)
+}
+
+fn write_translation_cache(path: &Path, translated: &[String]) {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(text) = serde_json::to_string(translated) {
+        let _ = std::fs::write(path, text);
+    }
+}
+
 fn read_cache(path: &PathBuf) -> Option<Option<Lyrics>> {
     let modified = std::fs::metadata(path).ok()?.modified().ok()?;
     if modified.elapsed().unwrap_or(CACHE_LIFETIME) >= CACHE_LIFETIME {
@@ -1018,6 +1091,38 @@ fn write_cache(path: &Path, found: &Option<Lyrics>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_translation_is_kept_by_language_and_lines() {
+        let lines = vec!["Hello".to_owned(), String::new(), "World".to_owned()];
+        let name = translation_cache_name(&lines, "pt");
+        assert_eq!(name, translation_cache_name(&lines, "pt"));
+        assert_ne!(name, translation_cache_name(&lines, "es"));
+        let mut other = lines.clone();
+        other[2] = "Worlds".to_owned();
+        assert_ne!(name, translation_cache_name(&other, "pt"));
+    }
+
+    #[test]
+    fn only_a_complete_translation_is_saved() {
+        let lines = vec!["Hello".to_owned(), String::new(), "World".to_owned()];
+        let full = vec!["Olá".to_owned(), String::new(), "Mundo".to_owned()];
+        let gap = vec!["Olá".to_owned(), String::new(), String::new()];
+        assert!(translation_complete(&lines, &full));
+        assert!(!translation_complete(&lines, &gap));
+        assert!(!translation_complete(&lines, &full[..2]));
+    }
+
+    #[test]
+    fn a_saved_translation_is_read_back() {
+        let dir = std::env::temp_dir().join(format!("spotifast-tr-{}", std::process::id()));
+        let path = dir.join("translation-x.json");
+        let done = vec!["Olá".to_owned(), "Mundo".to_owned()];
+        write_translation_cache(&path, &done);
+        assert_eq!(read_translation_cache(&path, 2), Some(done));
+        assert_eq!(read_translation_cache(&path, 3), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// A local LRCLIB that gives each request, in turn, one of `answers`.
     async fn lrclib(
