@@ -1218,6 +1218,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let themes_folder = gettext(locale, "Open themes folder");
     let more_themes = gettext(locale, "More themes");
     let accent_from_art = gettext(locale, "Colour from album art");
+    let translation_cache = gettext(locale, "Save lyric translations offline");
     let sidebar_compact = gettext(locale, "Compact library sidebar");
     let tracklist_compact = gettext(locale, "Compact track list");
     let middle_click = gettext(locale, "Middle-click autoscroll");
@@ -1347,6 +1348,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             gettext(
                 locale,
                 "Open the themes folder to add, edit or remove palettes, or see how to make your own.",
+            ),
+        ),
+        RowText::new(
+            translation_cache.clone(),
+            gettext(
+                locale,
+                "Keep translated lyrics on this computer, so a song translated before opens at once.",
             ),
         ),
     ];
@@ -1514,6 +1522,25 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                         &palette,
                         &accent_from_art,
                         &mut app.settings.accent_from_art,
+                    )
+                    .changed()
+                    {
+                        changed = true;
+                    }
+                },
+            );
+            filtered_row(
+                ui,
+                &palette,
+                &needle,
+                &appearance,
+                &appearance_rows[14],
+                |ui| {
+                    if widgets::switch(
+                        ui,
+                        &palette,
+                        &translation_cache,
+                        &mut app.settings.lyrics_translation_cache,
                     )
                     .changed()
                     {
