@@ -4528,3 +4528,11 @@ msgstr "Mais temas"
 #: src/ui/settings.rs
 msgid "Open the themes folder to add, edit or remove palettes, or see how to make your own."
 msgstr "Abra a pasta de temas para adicionar, editar ou remover paletas, ou veja como criar a sua."
+
+#: src/ui/settings.rs
+msgid "Save lyric translations offline"
+msgstr "Guardar traduções de letras offline"
+
+#: src/ui/settings.rs
+msgid "Keep translated lyrics on this computer, so a song translated before opens at once."
+msgstr "Guarda as letras traduzidas neste computador, para que uma música já traduzida abra de imediato."

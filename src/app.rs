@@ -4927,6 +4927,7 @@ impl App {
                 uri,
                 lines,
                 target: crate::lyrics::translation_target(self.locale.tag()).to_owned(),
+                cache: self.settings.lyrics_translation_cache,
             })));
     }
 

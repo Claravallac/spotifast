@@ -1042,6 +1042,8 @@ pub struct TranslateRequest {
     pub lines: Vec<String>,
     /// The translator's code for the language to write them in.
     pub target: String,
+    /// Keep the finished translation on disk and reuse it.
+    pub cache: bool,
 }
 
 pub struct LyricsRequest {
@@ -5022,11 +5024,17 @@ impl Worker {
         let http = self.http.client();
         let events = self.events.clone();
         let waker = self.waker.clone();
+        let cache_dir = request.cache.then(|| self.dirs.lyrics_cache_dir());
         tokio::spawn(async move {
             let result = match http {
-                Ok(http) => crate::lyrics::translate(&http, &request.lines, &request.target)
-                    .await
-                    .map_err(|error| format!("{error:#}")),
+                Ok(http) => crate::lyrics::translate_cached(
+                    &http,
+                    &request.lines,
+                    &request.target,
+                    cache_dir.as_deref(),
+                )
+                .await
+                .map_err(|error| format!("{error:#}")),
                 Err(error) => Err(error),
             };
             let _ = events.send(Event::LyricsTranslation {
