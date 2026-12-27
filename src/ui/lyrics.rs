@@ -1154,6 +1154,23 @@ fn fullscreen_header(app: &mut App, ui: &mut egui::Ui) {
             {
                 app.actions.push(Action::SetLyricsFullscreen(false));
             }
+            let translating = app.settings.lyrics_translation;
+            if theme::icon_button(
+                ui,
+                Icon::Globe,
+                18.0,
+                if translating {
+                    palette.accent
+                } else {
+                    palette.text
+                },
+                palette.text,
+                &gettext(app.locale, "Translate lyrics"),
+            )
+            .clicked()
+            {
+                app.actions.push(Action::ToggleLyricsTranslation);
+            }
             #[cfg(not(feature = "milkdrop"))]
             if theme::icon_button(
                 ui,
@@ -1282,6 +1299,15 @@ fn fullscreen_contents(app: &mut App, ui: &mut egui::Ui) {
         Loadable::Loaded(Some(lyrics)) => lyrics.clone(),
     };
 
+    app.request_lyrics_translation();
+    let translation = match &app.lyrics_translation {
+        Loadable::Loaded(lines) if app.settings.lyrics_translation => Some(lines.clone()),
+        _ => None,
+    };
+    let translation_failed = match &app.lyrics_translation {
+        Loadable::Failed(error) if app.settings.lyrics_translation => Some(error.clone()),
+        _ => None,
+    };
     let active = lyrics.active_line(now.position_ms);
     // A Follow click resets the remembered line after drawing. Other frames
     // record the shown line before any line-click action restores following.
@@ -1328,6 +1354,21 @@ fn fullscreen_contents(app: &mut App, ui: &mut egui::Ui) {
                     Some(Align::Min),
                     animation,
                 );
+            }
+            if let Some(error) = &translation_failed {
+                let message = gettext(
+                    app.locale,
+                    // Translators: Keep {error} unchanged. It is the original failure detail.
+                    "Couldn't translate the lyrics: {error}",
+                )
+                .replace("{error}", error);
+                theme::text(ui, message, theme::regular(13.0), palette.secondary);
+                ui.add_space(4.0);
+                if theme::pill_button(ui, &palette, &gettext(app.locale, "Try again"), false)
+                    .clicked()
+                {
+                    app.actions.push(Action::RetryLyricsTranslation);
+                }
             }
             // Room for the first line to sit where a sung line sits.
             let padding = if lyrics.synced {
@@ -1391,6 +1432,32 @@ fn fullscreen_contents(app: &mut App, ui: &mut egui::Ui) {
                     sung_height = rect.height();
                 }
                 last_bottom = rect.bottom();
+                // The translation sits under its line, smaller, fading at
+                // the edges of the view like the line does.
+                if let Some(translated) = translation
+                    .as_ref()
+                    .and_then(|lines| lines.get(index))
+                    .map(|text| text.trim())
+                    .filter(|text| {
+                        !text.is_empty() && text.to_lowercase() != line.text.trim().to_lowercase()
+                    })
+                {
+                    ui.add_space(6.0);
+                    let under = ui
+                        .scope(|ui| {
+                            ui.multiply_opacity(edge * edge * (3.0 - 2.0 * edge));
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(translated)
+                                        .font(theme::regular(size * 0.58))
+                                        .color(color.gamma_multiply(0.85)),
+                                )
+                                .sense(Sense::hover()),
+                            )
+                        })
+                        .inner;
+                    last_bottom = under.rect.bottom();
+                }
                 if lyrics.synced
                     && response.clicked()
                     && let Some(at_ms) = line.at_ms
