@@ -1393,7 +1393,12 @@ impl Shell {
         let app = &mut *self.app;
         #[cfg(windows)]
         for command in self.thumbbar.drain_commands() {
-            if let Some(action) = command.action(&app.thumb_state(false)) {
+            if command == spotifast::thumbbar::ThumbCommand::Like {
+                if let Some(now) = app.now_playing().filter(|now| !now.is_episode) {
+                    app.actions
+                        .push(spotifast::model::Action::ToggleSaved(now.uri));
+                }
+            } else if let Some(action) = command.action(&app.thumb_state(false)) {
                 app.actions.push(action);
             }
         }
