@@ -6432,6 +6432,10 @@ impl App {
             has_track: now.is_some(),
             playing: now.as_ref().is_some_and(|now| now.playing),
             can_control: now.as_ref().is_some_and(|now| now.can_control),
+            liked: now
+                .as_ref()
+                .is_some_and(|now| self.is_saved(&now.uri) == Some(true)),
+            shuffle: now.as_ref().is_some_and(|now| now.shuffle),
             dark,
         }
     }
@@ -29872,16 +29876,16 @@ mod tests {
         app.local.playback = Playback::Playing;
         let state = app.thumb_state(true);
         assert!(state.has_track && state.playing && state.can_control);
-        assert_eq!(buttons(&state)[1].icon, Icon::Pause);
+        assert_eq!(buttons(&state)[2].icon, Icon::Pause);
         app.apply(ThumbCommand::PlayPause.action(&state).unwrap(), &ctx);
         assert_eq!(
-            buttons(&app.thumb_state(true))[1].icon,
+            buttons(&app.thumb_state(true))[2].icon,
             Icon::Play,
             "pause updates before a backend reply"
         );
         app.window_gone();
         app.attach(&ctx);
-        assert_eq!(buttons(&app.thumb_state(false))[1].icon, Icon::Play);
+        assert_eq!(buttons(&app.thumb_state(false))[2].icon, Icon::Play);
         assert!(!app.thumb_state(false).dark);
         app.backend.shutdown();
     }
