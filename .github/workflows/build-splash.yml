@@ -1,14 +1,14 @@
 name: build-splash
 
-# Build of this fork's splash-preta branch: it runs on every push to it (or
-# by hand from the Actions tab once the file is on the default branch).
-# Download the binaries from the run's Artifacts. Each push also publishes the
-# Windows build as a pre-release of this repository, with the commits since the
-# last one as its changelog; only the newest ten releases are kept. Nothing is
+# Build of this fork's splash-preta branch. It runs only when started by hand:
+# Actions tab > build-splash > Run workflow, with the branch splash-preta
+# chosen. Pushes do not build. Download the binaries from the run's Artifacts.
+# Each run also publishes the Windows build as a pre-release of this
+# repository, with every commit since the last release as its changelog (so
+# the changes of several pushes add up in one build); only the newest ten
+# releases are kept. Nothing is
 # signed, and the app's updater does not read these releases.
 on:
-  push:
-    branches: [splash-preta]
   workflow_dispatch:
 
 env:
@@ -17,7 +17,7 @@ env:
 permissions:
   contents: write
 
-# A newer push replaces a build still running for the same branch.
+# A newer run replaces a build still running for the same branch.
 concurrency:
   group: build-splash-${{ github.ref }}
   cancel-in-progress: true
@@ -76,7 +76,7 @@ jobs:
           path: target/${{ matrix.target }}/release/${{ matrix.binary }}
           if-no-files-found: error
       - name: Publish the Windows build as a release
-        if: runner.os == 'Windows' && github.event_name == 'push'
+        if: runner.os == 'Windows' && github.ref == 'refs/heads/splash-preta'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
