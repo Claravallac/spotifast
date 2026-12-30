@@ -2,7 +2,7 @@ name: build-splash
 
 # Build of this fork's splash-preta branch. It runs only when started by hand:
 # Actions tab > build-splash > Run workflow, with the branch splash-preta
-# chosen. Pushes do not build. Download the binaries from the run's Artifacts.
+# chosen; Linux is built only if its box is ticked. Pushes do not build. Download the binaries from the run's Artifacts.
 # Each run also publishes the Windows build as a pre-release of this
 # repository, with every commit since the last release as its changelog (so
 # the changes of several pushes add up in one build); only the newest ten
@@ -10,6 +10,11 @@ name: build-splash
 # signed, and the app's updater does not read these releases.
 on:
   workflow_dispatch:
+    inputs:
+      linux:
+        description: Also build for Linux
+        type: boolean
+        default: false
 
 env:
   CARGO_TERM_COLOR: always
@@ -30,15 +35,9 @@ jobs:
       CMAKE_GENERATOR: Ninja
     strategy:
       fail-fast: false
+      # Windows always; Linux only when "Also build for Linux" is ticked.
       matrix:
-        include:
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            vcpkg-triplet: x64-windows-static
-            binary: spotifast.exe
-          - os: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-            binary: spotifast
+        include: ${{ fromJSON(inputs.linux && '[{"os":"windows-latest","target":"x86_64-pc-windows-msvc","vcpkg-triplet":"x64-windows-static","binary":"spotifast.exe"},{"os":"ubuntu-24.04","target":"x86_64-unknown-linux-gnu","binary":"spotifast"}]' || '[{"os":"windows-latest","target":"x86_64-pc-windows-msvc","vcpkg-triplet":"x64-windows-static","binary":"spotifast.exe"}]') }}
     steps:
       - uses: actions/checkout@v4
         with:
