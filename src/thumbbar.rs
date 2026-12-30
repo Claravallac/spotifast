@@ -9,7 +9,8 @@
 //! preview. Closing to the tray takes the taskbar button with it, and the
 //! window that comes back gets a new toolbar.
 //!
-//! The three transport buttons keep fixed identifiers for the window's life.
+//! The five buttons (Like, the three transport buttons and Shuffle) keep
+//! fixed identifiers for the window's life.
 //! State changes update that set; recreating the window or taskbar installs it
 //! again. The native object belongs to the window shell, on its owning thread.
 //!
@@ -27,16 +28,22 @@ mod win;
 pub use win::ThumbBar;
 
 /// The button identifiers, as Windows reports them back in `WM_COMMAND`.
+pub const ID_LIKE: u32 = 5;
+pub const ID_SHUFFLE: u32 = 6;
 pub const ID_PREVIOUS: u32 = 2;
 pub const ID_PLAY: u32 = 3;
 pub const ID_NEXT: u32 = 4;
 
 /// How many buttons the toolbar has, fixed for the window's life.
-pub const COUNT: usize = 3;
+pub const COUNT: usize = 5;
 
 /// What a press asks the application to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ThumbCommand {
+    /// Likes or unlikes the playing song. The application knows which song
+    /// that is, so it answers this one itself.
+    Like,
+    Shuffle,
     Previous,
     PlayPause,
     Next,
@@ -48,6 +55,8 @@ impl ThumbCommand {
             return None;
         }
         Some(match self {
+            Self::Like => return None,
+            Self::Shuffle => crate::model::Action::ToggleShuffle,
             Self::Previous => crate::model::Action::Previous,
             Self::PlayPause => crate::model::Action::TogglePlay,
             Self::Next => crate::model::Action::Next,
@@ -58,6 +67,10 @@ impl ThumbCommand {
 /// Which glyph a button wears.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Icon {
+    Heart,
+    HeartFilled,
+    Shuffle,
+    ShuffleOn,
     Previous,
     Play,
     Pause,
@@ -72,6 +85,10 @@ pub struct ThumbState {
     pub playing: bool,
     /// Whether the device playing accepts commands.
     pub can_control: bool,
+    /// Whether the playing song is in Liked Songs.
+    pub liked: bool,
+    /// Whether shuffle is on.
+    pub shuffle: bool,
     /// The system's theme, so the icons are visible against the flyout.
     pub dark: bool,
 }
@@ -85,13 +102,29 @@ pub struct Button {
     pub enabled: bool,
 }
 
-/// The three transport buttons for a state.
+/// The buttons for a state: Like, Previous, Play or Pause, Next, Shuffle.
 ///
-/// Always three, always in this order, always these identifiers. Windows took
+/// Always five, always in this order, always these identifiers. Windows took
 /// them at the window's first frame and will not take a different set.
 pub fn buttons(state: &ThumbState) -> [Button; COUNT] {
     let transport = state.has_track && state.can_control;
     [
+        // Liking goes through Spotify's account, not the device, so a
+        // device that takes no commands can still have its song liked.
+        Button {
+            id: ID_LIKE,
+            icon: if state.liked {
+                Icon::HeartFilled
+            } else {
+                Icon::Heart
+            },
+            tip: if state.liked {
+                "Remove from Liked Songs"
+            } else {
+                "Add to Liked Songs"
+            },
+            enabled: state.has_track,
+        },
         Button {
             id: ID_PREVIOUS,
             icon: Icon::Previous,
@@ -114,12 +147,28 @@ pub fn buttons(state: &ThumbState) -> [Button; COUNT] {
             tip: "Next",
             enabled: transport,
         },
+        Button {
+            id: ID_SHUFFLE,
+            icon: if state.shuffle {
+                Icon::ShuffleOn
+            } else {
+                Icon::Shuffle
+            },
+            tip: if state.shuffle {
+                "Turn shuffle off"
+            } else {
+                "Turn shuffle on"
+            },
+            enabled: transport,
+        },
     ]
 }
 
 /// What a pressed identifier asks for, ignoring anything unrecognised.
 pub fn command_for(id: u32) -> Option<ThumbCommand> {
     Some(match id {
+        ID_LIKE => ThumbCommand::Like,
+        ID_SHUFFLE => ThumbCommand::Shuffle,
         ID_PREVIOUS => ThumbCommand::Previous,
         ID_PLAY => ThumbCommand::PlayPause,
         ID_NEXT => ThumbCommand::Next,
@@ -148,7 +197,48 @@ pub fn draw(icon: Icon, size: u32, dark: bool) -> Option<tiny_skia::Pixmap> {
     let scale = tiny_skia::Transform::from_scale(size as f32, size as f32);
     let unit = |value: f32| value * size as f32;
 
+    // Liked and shuffling wear Spotify's green, as the player bar does.
+    let green = |paint: &mut tiny_skia::Paint| paint.set_color_rgba8(30, 215, 96, 255);
     match icon {
+        Icon::Heart | Icon::HeartFilled => {
+            let path = heart()?;
+            if icon == Icon::HeartFilled {
+                green(&mut paint);
+                pixmap.fill_path(&path, &paint, tiny_skia::FillRule::Winding, scale, None);
+            } else {
+                let stroke = tiny_skia::Stroke {
+                    width: 0.085,
+                    line_join: tiny_skia::LineJoin::Round,
+                    ..tiny_skia::Stroke::default()
+                };
+                pixmap.stroke_path(&path, &paint, &stroke, scale, None);
+            }
+        }
+        Icon::Shuffle | Icon::ShuffleOn => {
+            if icon == Icon::ShuffleOn {
+                green(&mut paint);
+            }
+            let stroke = tiny_skia::Stroke {
+                width: 0.08,
+                ..tiny_skia::Stroke::default()
+            };
+            for (from, to) in [(0.30, 0.70), (0.70, 0.30)] {
+                let mut builder = tiny_skia::PathBuilder::new();
+                builder.move_to(0.08, from);
+                builder.line_to(0.30, from);
+                builder.cubic_to(0.52, from, 0.46, to, 0.68, to);
+                builder.line_to(0.76, to);
+                let line = builder.finish()?;
+                pixmap.stroke_path(&line, &paint, &stroke, scale, None);
+                let mut head = tiny_skia::PathBuilder::new();
+                head.move_to(0.74, to - 0.13);
+                head.line_to(0.74, to + 0.13);
+                head.line_to(0.92, to);
+                head.close();
+                let head = head.finish()?;
+                pixmap.fill_path(&head, &paint, tiny_skia::FillRule::Winding, scale, None);
+            }
+        }
         Icon::Play => {
             let path = triangle(0.30, 0.16, 0.84, 0.68, false)?;
             pixmap.fill_path(&path, &paint, tiny_skia::FillRule::Winding, scale, None);
@@ -171,6 +261,18 @@ pub fn draw(icon: Icon, size: u32, dark: bool) -> Option<tiny_skia::Pixmap> {
         }
     }
     Some(pixmap)
+}
+
+/// A heart in the unit square.
+fn heart() -> Option<tiny_skia::Path> {
+    let mut builder = tiny_skia::PathBuilder::new();
+    builder.move_to(0.5, 0.84);
+    builder.cubic_to(0.14, 0.62, 0.08, 0.36, 0.22, 0.24);
+    builder.cubic_to(0.34, 0.14, 0.46, 0.22, 0.5, 0.32);
+    builder.cubic_to(0.54, 0.22, 0.66, 0.14, 0.78, 0.24);
+    builder.cubic_to(0.92, 0.36, 0.86, 0.62, 0.5, 0.84);
+    builder.close();
+    builder.finish()
 }
 
 /// A triangle in the unit square, pointing right, or left when `mirror`.
@@ -213,10 +315,10 @@ mod tests {
             playing: true,
             ..paused
         };
-        assert_eq!(buttons(&paused)[1].icon, Icon::Play);
-        assert_eq!(buttons(&paused)[1].tip, "Play");
-        assert_eq!(buttons(&playing)[1].icon, Icon::Pause);
-        assert_eq!(buttons(&playing)[1].tip, "Pause");
+        assert_eq!(buttons(&paused)[2].icon, Icon::Play);
+        assert_eq!(buttons(&paused)[2].tip, "Play");
+        assert_eq!(buttons(&playing)[2].icon, Icon::Pause);
+        assert_eq!(buttons(&playing)[2].tip, "Pause");
     }
 
     #[test]
@@ -226,7 +328,40 @@ mod tests {
             can_control: false,
             ..Default::default()
         };
-        assert!(buttons(&state).iter().all(|button| !button.enabled));
+        // Liking goes through the account, so it stays available.
+        assert!(
+            buttons(&state)
+                .iter()
+                .filter(|button| button.id != ID_LIKE)
+                .all(|button| !button.enabled)
+        );
+        assert!(buttons(&state)[0].enabled);
+    }
+
+    #[test]
+    fn like_and_shuffle_show_their_state() {
+        let state = ThumbState {
+            has_track: true,
+            can_control: true,
+            liked: true,
+            shuffle: true,
+            ..Default::default()
+        };
+        let shown = buttons(&state);
+        assert_eq!(shown[0].icon, Icon::HeartFilled);
+        assert_eq!(shown[4].icon, Icon::ShuffleOn);
+        let plain = buttons(&ThumbState {
+            liked: false,
+            shuffle: false,
+            ..state
+        });
+        assert_eq!(plain[0].icon, Icon::Heart);
+        assert_eq!(plain[4].icon, Icon::Shuffle);
+        assert_eq!(command_for(ID_LIKE), Some(ThumbCommand::Like));
+        assert!(matches!(
+            ThumbCommand::Shuffle.action(&state),
+            Some(crate::model::Action::ToggleShuffle)
+        ));
     }
 
     #[test]
@@ -268,6 +403,7 @@ mod tests {
             Some(Action::Next)
         ));
         for command in [
+            ThumbCommand::Shuffle,
             ThumbCommand::Previous,
             ThumbCommand::PlayPause,
             ThumbCommand::Next,
@@ -288,7 +424,16 @@ mod tests {
     /// the desktop's scaling. Every icon has to survive the small end.
     #[test]
     fn every_icon_draws_something_at_every_size() {
-        let icons = [Icon::Previous, Icon::Play, Icon::Pause, Icon::Next];
+        let icons = [
+            Icon::Heart,
+            Icon::HeartFilled,
+            Icon::Shuffle,
+            Icon::ShuffleOn,
+            Icon::Previous,
+            Icon::Play,
+            Icon::Pause,
+            Icon::Next,
+        ];
         for icon in icons {
             for size in [16, 20, 24, 32] {
                 let pixmap = draw(icon, size, true).expect("an icon");
