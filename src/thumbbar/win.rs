@@ -868,6 +868,10 @@ mod tests {
         // 0 is GR_GDIOBJECTS.
         let count = || unsafe { GetGuiResources(GetCurrentProcess(), 0) };
         let every = [
+            super::super::Icon::Heart,
+            super::super::Icon::HeartFilled,
+            super::super::Icon::Shuffle,
+            super::super::Icon::ShuffleOn,
             super::super::Icon::Previous,
             super::super::Icon::Play,
             super::super::Icon::Pause,
@@ -951,6 +955,7 @@ mod tests {
             playing: true,
             can_control: true,
             dark: true,
+            ..Default::default()
         };
         // #given a toolbar standing on the first taskbar button
         let mut attached = Attached {
