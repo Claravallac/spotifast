@@ -106,6 +106,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         widgets::shelf(
             ui,
             &palette,
+            locale,
             "profile-playlists",
             &gettext(locale, "Your playlists"),
             |ui| home::playlist_cards(app, ui, "profile-playlist-menu", &shown),

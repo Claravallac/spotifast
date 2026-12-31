@@ -15,6 +15,12 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         cover_art(app, ctx, url, shown.as_deref(), title);
         return;
     }
+    // The palette draws its own modal, in `super::palette`. An ordinary
+    // dialog's frame here would put a second dimmed backdrop and an empty
+    // panel underneath it.
+    if matches!(dialog, Dialog::Palette) {
+        return;
+    }
     let palette = app.palette;
     let locale = app.locale;
     // fastframe-ui's dialog: the look's surface, scrim, Escape and
@@ -44,6 +50,8 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
             match dialog {
                 // Drawn by cover_art above.
                 Dialog::CoverArt { .. } => {}
+                // Unreachable: returned early above. `super::palette` draws it.
+                Dialog::Palette => {}
                 Dialog::PersonalAppIntro => {
                     theme::text(ui, gettext(locale, "Register Spotifast with Spotify"), theme::bold(20.0), palette.text);
                     ui.add_space(12.0);
@@ -77,9 +85,21 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                     install_error(app, ui);
                     if !release.notes.is_empty() {
                         ui.add_space(10.0);
-                        egui::ScrollArea::vertical().max_height(200.0).auto_shrink([false, true]).show(ui, |ui| {
-                            ui.add(egui::Label::new(egui::RichText::new(&release.notes)
-                                .font(theme::regular(13.0)).color(palette.text)).wrap());
+                        egui::ScrollArea::vertical().max_height(320.0).auto_shrink([false, true]).show(ui, |ui| {
+                            for part in crate::plus::parts(&release.notes) {
+                                match part {
+                                    crate::plus::Part::Text(text) => {
+                                        ui.add(egui::Label::new(egui::RichText::new(text)
+                                            .font(theme::regular(13.0)).color(palette.text)).wrap());
+                                    }
+                                    crate::plus::Part::Image(url) => {
+                                        let width = ui.available_width();
+                                        ui.add(egui::Image::new(url)
+                                            .fit_to_original_size(1.0)
+                                            .max_size(egui::vec2(width, 260.0)));
+                                    }
+                                }
+                            }
                         });
                     }
                     ui.add_space(20.0);
@@ -159,6 +179,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                     items,
                     position,
                     duplicate_uris,
+                    duplicate_check_complete,
                 } => {
                     let multiple = items.len() > 1;
                     theme::text(
@@ -182,13 +203,27 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                         .wrap(),
                     );
                     ui.add_space(20.0);
-                    buttons(ui, |ui| {
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
+                        Layout::right_to_left(Align::Center).with_main_wrap(true),
+                        |ui| {
                         if theme::pill_button(ui, &palette, &gettext(locale, "Add anyway"), true).clicked() {
                             app.actions.push(Action::ConfirmAddToPlaylist {
                                 playlist_id: playlist_id.clone(),
                                 playlist_name: playlist_name.clone(),
                                 items: items.clone(),
                                 position,
+                            });
+                        }
+                        if ui.add_enabled_ui(duplicate_check_complete, |ui| {
+                            theme::pill_button(ui, &palette, &gettext(locale, "Skip duplicates"), false)
+                        }).inner.clicked() {
+                            app.actions.push(Action::SkipPlaylistDuplicates {
+                                playlist_id: playlist_id.clone(),
+                                playlist_name: playlist_name.clone(),
+                                items: items.clone(),
+                                position,
+                                duplicate_uris: duplicate_uris.clone(),
                             });
                         }
                         if theme::pill_button(ui, &palette, &gettext(locale, "Cancel"), false).clicked() {

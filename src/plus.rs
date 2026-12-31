@@ -145,6 +145,69 @@ fn plain(markdown: &str) -> String {
         .to_owned()
 }
 
+/// A piece of a changelog, in the order it was written.
+#[derive(Debug, PartialEq)]
+pub enum Part {
+    Text(String),
+    Image(String),
+}
+
+/// A changelog split into its text and its pictures: GitHub's
+/// `<img src="...">` and markdown's `![alt](...)`. Only pictures GitHub
+/// itself serves are drawn; any other stays as the text it was.
+pub fn parts(notes: &str) -> Vec<Part> {
+    let mut found = Vec::new();
+    let mut text = String::new();
+    let mut rest = notes;
+    while let Some((start, end, url)) = next_image(rest) {
+        if hosted_by_github(url) {
+            text.push_str(&rest[..start]);
+            if !text.trim().is_empty() {
+                found.push(Part::Text(text.trim().to_owned()));
+            }
+            text.clear();
+            found.push(Part::Image(url.to_owned()));
+        } else {
+            text.push_str(&rest[..end]);
+        }
+        rest = &rest[end..];
+    }
+    text.push_str(rest);
+    if !text.trim().is_empty() {
+        found.push(Part::Text(text.trim().to_owned()));
+    }
+    found
+}
+
+/// Where the next picture starts and ends in `text`, and its address.
+fn next_image(text: &str) -> Option<(usize, usize, &str)> {
+    let tag = text.find("<img ").and_then(|start| {
+        let end = start + text[start..].find('>')? + 1;
+        let inside = &text[start..end];
+        let from = inside.find("src=\"")? + 5;
+        let to = from + inside[from..].find('"')?;
+        Some((start, end, &inside[from..to]))
+    });
+    let mark = text.find("![").and_then(|start| {
+        let open = start + text[start..].find("](")? + 2;
+        let close = open + text[open..].find(')')?;
+        let url = text[open..close].split_whitespace().next()?;
+        Some((start, close + 1, url))
+    });
+    match (tag, mark) {
+        (Some(tag), Some(mark)) => Some(if tag.0 < mark.0 { tag } else { mark }),
+        (tag, mark) => tag.or(mark),
+    }
+}
+
+fn hosted_by_github(url: &str) -> bool {
+    let Some(address) = url.strip_prefix("https://") else {
+        return false;
+    };
+    let host = address.split('/').next().unwrap_or_default();
+    host == "github.com" || host.ends_with(".githubusercontent.com")
+}
+
 /// The newest build after `current`, if there is one.
 pub async fn latest(http: &reqwest::Client, current: u32) -> Result<Option<Release>> {
     let releases: Vec<Raw> = http
@@ -316,6 +379,26 @@ fn relaunch(_: &std::path::Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_changelog_keeps_its_pictures_between_its_text() {
+        let notes = "- New buttons\n<img width=\"1\" alt=\"a\" src=\"https://github.com/user-attachments/assets/1\" />\n- More\n![b](https://raw.githubusercontent.com/o/r/b.png)";
+        assert_eq!(
+            parts(notes),
+            vec![
+                Part::Text("- New buttons".into()),
+                Part::Image("https://github.com/user-attachments/assets/1".into()),
+                Part::Text("- More".into()),
+                Part::Image("https://raw.githubusercontent.com/o/r/b.png".into()),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_picture_from_elsewhere_stays_text() {
+        let notes = "![x](https://example.com/x.png)";
+        assert_eq!(parts(notes), vec![Part::Text(notes.into())]);
+    }
 
     fn raw(tag: &str, draft: bool) -> Raw {
         Raw {
